@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { pagesData } from '../data/pagesData';
 import { websiteData } from '../data/websiteData';
-import inventoryData from '../data/inventoryData.json';
+import { useGoogleSheetInventory } from '../utils/googleSheetInventory';
 
 const COLOR_ALIASES = {
   grey: ['grey', 'gray', 'silver', 'steel', 'gris', 'grigio'],
@@ -273,6 +273,36 @@ function ProductDetailModal({ product, onClose, onNavigate }) {
                   <strong className="apx-spec-val">{product.brand}</strong>
                 </div>
               )}
+              {product.discount && product.discount !== '0%' && (
+                <div className="apx-spec-pill">
+                  <span className="apx-spec-lbl">Discount</span>
+                  <strong className="apx-spec-val">{product.discount} OFF</strong>
+                </div>
+              )}
+              {product.msrp && (
+                <div className="apx-spec-pill">
+                  <span className="apx-spec-lbl">MSRP</span>
+                  <strong className="apx-spec-val">
+                    {product.msrp.startsWith('$') ? product.msrp : `$${product.msrp}`}
+                  </strong>
+                </div>
+              )}
+              {product.promoPrice && (
+                <div className="apx-spec-pill">
+                  <span className="apx-spec-lbl">Promo Price</span>
+                  <strong className="apx-spec-val">
+                    {product.promoPrice.startsWith('$')
+                      ? product.promoPrice
+                      : `$${product.promoPrice}`}
+                  </strong>
+                </div>
+              )}
+              {product.inventory && (
+                <div className="apx-spec-pill">
+                  <span className="apx-spec-lbl">Inventory</span>
+                  <strong className="apx-spec-val">{product.inventory}</strong>
+                </div>
+              )}
             </div>
 
             {product.description && (
@@ -397,6 +427,7 @@ export function SlabsOverviewPage({ onNavigate }) {
 // 2. Material Collection Page (/quartzite-slabs, /granite-slabs, /marble-slabs, /quartz-slabs, /porcelain-slabs, /dekton-slabs, /specialty-slabs, /promotional-slabs, /countertops)
 export function MaterialCollectionPage({ pageKey, onNavigate }) {
   const config = pagesData.materialCollections[pageKey];
+  const { inventory: liveInventory } = useGoogleSheetInventory();
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('az');
   const [colorFilter, setColorFilter] = useState('all');
@@ -417,64 +448,75 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
 
   const baseProducts = useMemo(() => {
     if (!config) return [];
-    if (config.customProducts) {
-      return config.customProducts;
-    }
     const targetMat = config.materialKey.toLowerCase().trim();
+
+    if (pageKey === 'specialty-slabs') {
+      // Pull directly from the live Google Sheet rows routed to /specialty-slabs (e.g. Onyz, Traventine, Specialty)
+      return liveInventory.filter((p) => {
+        const m = (p.material || '').toLowerCase().trim();
+        const backlink = (p.backlinkUrl || '').toLowerCase();
+        const cat = (p.categoryName || '').toLowerCase();
+        return (
+          m === 'specialty' ||
+          m === 'onyz' ||
+          m === 'onyx' ||
+          m === 'traventine' ||
+          m === 'travertine' ||
+          backlink.includes('specialty-slabs') ||
+          cat.includes('speciality') ||
+          cat.includes('specialty')
+        );
+      });
+    }
+
     if (pageKey === 'promotional-slabs') {
-      return inventoryData.filter(
+      return liveInventory.filter(
         (p) =>
           (p.material || '').toLowerCase().trim() === targetMat ||
           (p.discount && p.discount !== '' && p.discount !== '0%')
       );
     }
-    // Exact material match so "Quartzite" is never mixed into "Quartz"
-    return inventoryData.filter(
+
+    // Exact material match from the live Google Sheet so "Quartzite" is never mixed into "Quartz"
+    return liveInventory.filter(
       (p) => (p.material || '').toLowerCase().trim() === targetMat
     );
-  }, [config, pageKey]);
+  }, [config, pageKey, liveInventory]);
 
-  // Helper for discount badge (Public Quartz Inventory Promotion is 35%; Promotional Slabs range 35% to 50% OFF)
+  // Helper for badge: strictly uses ONLY the Google Sheet columns (Discount, Inventory, Coming Soon, New Arrivals).
+  // No manual or default discount badge is added if the Discount column in the sheet is blank.
   const getProductBadge = (p) => {
-    const titleLower = (p.title || '').toLowerCase().trim();
-    const idLower = (p.id || '').toLowerCase().trim();
+    const invLower = (p.inventory || '').toLowerCase().trim();
+    const comingSoonVal = (p.comingSoon || '').toLowerCase().trim();
+    const newArrivalVal = (p.newArrival || '').toLowerCase().trim();
+    const discVal = (p.discount || '').trim();
 
-    if (pageKey === 'countertops') {
-      if (titleLower.includes('sold') || titleLower.includes('sakura')) {
-        return { text: 'Sold Out', type: 'sold' };
-      }
-    }
-
-    if (pageKey === 'quartz-slabs') {
-      if (p.discount && p.discount !== '0%' && p.discount !== '') {
-        return { text: `${p.discount} OFF`, type: 'promo' };
-      }
-      return { text: '35% OFF', type: 'promo' };
-    }
-
-    if (pageKey === 'promotional-slabs') {
-      const disc = p.discount && p.discount !== '0%' && p.discount !== '' ? p.discount : '35%';
-      return { text: `${disc} OFF`, type: 'promo' };
-    }
-
+    // 1. Sold Out / Out of Stock from sheet Inventory column
     if (
-      config.comingSoon?.some(
-        (n) => titleLower.includes(n.toLowerCase()) || idLower === n.toLowerCase()
-      )
+      invLower === 'out of stock' ||
+      invLower === 'sold out' ||
+      invLower === 'sold' ||
+      invLower === '0'
     ) {
+      return { text: 'Sold Out', type: 'sold' };
+    }
+
+    // 2. Discount badge ONLY if the Discount column in the Google Sheet has a value
+    if (discVal && discVal !== '0%' && discVal !== '0') {
+      const formattedDisc = discVal.toUpperCase().includes('OFF')
+        ? discVal
+        : `${discVal} OFF`;
+      return { text: formattedDisc, type: 'promo' };
+    }
+
+    // 3. Coming Soon column from the Google Sheet
+    if (comingSoonVal && comingSoonVal !== 'no' && comingSoonVal !== 'false') {
       return { text: 'Coming Soon', type: 'coming-soon' };
     }
 
-    if (
-      config.newArrivals?.some(
-        (n) => titleLower.includes(n.toLowerCase()) || idLower === n.toLowerCase()
-      )
-    ) {
+    // 4. New Arrivals column from the Google Sheet
+    if (newArrivalVal && newArrivalVal !== 'no' && newArrivalVal !== 'false') {
       return { text: 'New Arrival', type: 'new' };
-    }
-
-    if (p.discount && p.discount !== '0%' && p.discount !== '') {
-      return { text: `${p.discount} OFF`, type: 'promo' };
     }
 
     return null;
@@ -843,21 +885,68 @@ export function PreFabPage({ onNavigate }) {
   return <MaterialCollectionPage pageKey="countertops" onNavigate={onNavigate} />;
 }
 
-// 4. /showerpanels Page
+// 4. /showerpanels Page (Pulls live from Google Sheet rows where Material_Type === "Prefab Showerpanel")
 export function ShowerPanelsPage({ onNavigate }) {
   const { showerPanelsPage } = pagesData;
+  const { inventory: liveInventory } = useGoogleSheetInventory();
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('az');
   const [colorFilter, setColorFilter] = useState('all');
   const [activePanel, setActivePanel] = useState(null);
 
+  const sheetShowerPanels = useMemo(() => {
+    const rows = liveInventory.filter(
+      (p) => (p.material || '').toLowerCase().trim() === 'prefab showerpanel'
+    );
+    if (rows.length === 0) return showerPanelsPage.items;
+
+    return rows.map((p) => {
+      const invText = (p.inventory || '').trim();
+      const isOutOfStock =
+        invText.toLowerCase().includes('out of stock') ||
+        invText.toLowerCase().includes('sold out') ||
+        invText === '0';
+      const inStock = !isOutOfStock;
+      const titleLower = (p.title || '').toLowerCase();
+      let detectedColor = 'white';
+      for (const [colorKey, aliases] of Object.entries(COLOR_ALIASES)) {
+        if (aliases.some((w) => titleLower.includes(w))) {
+          detectedColor = colorKey;
+          break;
+        }
+      }
+
+      return {
+        sku: p.rawBatch || p.batch || p.id,
+        name: p.title,
+        color: detectedColor,
+        badge: p.discount
+          ? `${p.discount} OFF`
+          : inStock
+          ? 'SALE'
+          : 'SOLD OUT',
+        msrp: p.msrp ? p.msrp.replace(/per box/i, '').trim() : '$300.00',
+        salePrice: p.promoPrice
+          ? p.promoPrice.replace(/\(2 boxes\)/i, '').trim()
+          : '$495.00',
+        status: invText || (inStock ? 'In Stock' : 'Out of Stock'),
+        inStock,
+        dimensions: p.dimensions,
+        description: p.description,
+        image: p.image,
+        fallbackImage: p.fallbackImage
+      };
+    });
+  }, [liveInventory, showerPanelsPage.items]);
+
   const filteredItems = useMemo(() => {
-    let list = [...showerPanelsPage.items];
+    let list = [...sheetShowerPanels];
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       list = list.filter(
         (it) =>
-          it.name.toLowerCase().includes(q) || it.sku.toLowerCase().includes(q)
+          (it.name || '').toLowerCase().includes(q) ||
+          (it.sku || '').toLowerCase().includes(q)
       );
     }
     if (colorFilter !== 'all') {
@@ -865,11 +954,11 @@ export function ShowerPanelsPage({ onNavigate }) {
     }
     list.sort((a, b) =>
       sortOrder === 'az'
-        ? a.name.localeCompare(b.name)
-        : b.name.localeCompare(a.name)
+        ? (a.name || '').localeCompare(b.name || '')
+        : (b.name || '').localeCompare(a.name || '')
     );
     return list;
-  }, [showerPanelsPage.items, searchQuery, colorFilter, sortOrder]);
+  }, [sheetShowerPanels, searchQuery, colorFilter, sortOrder]);
 
   return (
     <div className="apx-page-wrap">
@@ -2203,17 +2292,42 @@ export function ContactPage() {
 // 12. /store Page
 export function StorePage({ onNavigate }) {
   const { storePage, showerPanelsPage } = pagesData;
+  const { inventory: liveInventory } = useGoogleSheetInventory();
   const [selectedProduct, setSelectedProduct] = useState(null);
 
   const featuredStoreItems = useMemo(() => {
-    const promos = inventoryData
+    const promos = liveInventory
       .filter((p) => p.discount && p.discount !== '' && p.discount !== '0%')
       .slice(0, 8);
-    const prefabs = inventoryData
-      .filter((p) => p.material.toLowerCase().includes('prefab countertop'))
+    const prefabs = liveInventory
+      .filter((p) => (p.material || '').toLowerCase().includes('prefab countertop'))
       .slice(0, 4);
     return [...promos, ...prefabs];
-  }, []);
+  }, [liveInventory]);
+
+  const storeShowerPanels = useMemo(() => {
+    const rows = liveInventory.filter(
+      (p) => (p.material || '').toLowerCase().trim() === 'prefab showerpanel'
+    );
+    if (rows.length === 0) return showerPanelsPage.items.slice(0, 4);
+    return rows.slice(0, 4).map((p) => {
+      const invText = (p.inventory || '').trim();
+      const inStock =
+        !invText.toLowerCase().includes('out of stock') &&
+        !invText.toLowerCase().includes('sold out');
+      return {
+        sku: p.rawBatch || p.batch || p.id,
+        name: p.title,
+        badge: p.discount ? `${p.discount} OFF` : inStock ? 'SALE' : 'SOLD OUT',
+        salePrice: p.promoPrice
+          ? p.promoPrice.replace(/\(2 boxes\)/i, '').trim()
+          : '$495.00',
+        status: invText || (inStock ? 'In Stock' : 'Out of Stock'),
+        image: p.image,
+        fallbackImage: p.fallbackImage
+      };
+    });
+  }, [liveInventory, showerPanelsPage.items]);
 
   return (
     <div className="apx-page-wrap">
@@ -2316,10 +2430,6 @@ export function StorePage({ onNavigate }) {
                 </div>
                 <div className="apx-slab-item-body">
                   <h3 className="apx-slab-item-title">{item.title}</h3>
-                  <div className="apx-slab-item-meta">
-                    <span>{item.material}</span>
-                    {item.dimensions && <span>• {item.dimensions}</span>}
-                  </div>
                 </div>
               </article>
             ))}
@@ -2345,7 +2455,7 @@ export function StorePage({ onNavigate }) {
           </div>
 
           <div className="apx-slab-catalog-grid">
-            {showerPanelsPage.items.slice(0, 4).map((sp) => (
+            {storeShowerPanels.map((sp) => (
               <article
                 key={sp.sku}
                 className="apx-slab-item-card"
