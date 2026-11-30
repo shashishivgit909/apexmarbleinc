@@ -11,8 +11,12 @@ export default function MaterialsShowcase({ onNavigate }) {
     activeFilter === 'all' ? items : items.filter((item) => item.id === activeFilter);
 
   const handleCardNavigate = (e, href) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
     if (onNavigate && href && href !== '#') {
       e.preventDefault();
+      e.stopPropagation();
       onNavigate(href);
     }
   };
@@ -64,9 +68,18 @@ export default function MaterialsShowcase({ onNavigate }) {
             const badgeNum = String(originalIndex).padStart(2, '0');
 
             return (
-              <article key={item.id} className="apx-material-card">
+              <article
+                key={item.id}
+                className="apx-material-card apx-showcase-card apx-clickable-card"
+                onClick={(e) => {
+                  if (e.target.closest('a')) return;
+                  if (onNavigate && item.href && item.href !== '#') {
+                    onNavigate(item.href);
+                  }
+                }}
+              >
                 <div className="apx-card-media">
-                  <span className="apx-card-series">SERIES {badgeNum}</span>
+                  {/* <span className="apx-card-series">SERIES {badgeNum}</span> */}
                   <img
                     src={item.image}
                     alt={item.title}
@@ -78,10 +91,17 @@ export default function MaterialsShowcase({ onNavigate }) {
                       }
                     }}
                   />
-                  <div className="apx-card-hover-overlay">
-                    <span>Explore {item.title}</span>
-                    <ArrowUpRight size={14} />
-                  </div>
+                  <a
+                    href={item.href}
+                    onClick={(e) => handleCardNavigate(e, item.href)}
+                    className="apx-card-hover-overlay"
+                    aria-label={`Explore ${item.title} Slabs`}
+                  >
+                    <span className="apx-card-explore-pill">
+                      <span>Explore {item.title}</span>
+                      <ArrowUpRight size={15} className="apx-card-arrow" />
+                    </span>
+                  </a>
                 </div>
 
                 <div className="apx-card-info">
@@ -90,16 +110,16 @@ export default function MaterialsShowcase({ onNavigate }) {
                     <span className="apx-card-status">In Stock</span>
                   </div>
 
-                  <p className="apx-card-desc">{item.description}</p>
+                  {/* <p className="apx-card-desc">{item.description}</p>   */}
 
-                  <ul className="apx-card-features">
+                  {/* <ul className="apx-card-features">
                     {item.features.map((feat, fIdx) => (
                       <li key={fIdx} className="apx-feature-tag">
                         <CheckCircle2 size={12} />
                         <span>{feat}</span>
                       </li>
                     ))}
-                  </ul>
+                  </ul> */}
 
                   <div className="apx-card-action">
                     <a
@@ -108,7 +128,7 @@ export default function MaterialsShowcase({ onNavigate }) {
                       className="apx-card-link"
                     >
                       <span>Inquire About {item.title} Slabs</span>
-                      <ArrowUpRight size={14} />
+                      <ArrowUpRight size={15} className="apx-card-arrow" />
                     </a>
                   </div>
                 </div>
