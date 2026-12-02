@@ -257,7 +257,7 @@ ul, ol {
   transition: min-block-size var(--ease-smooth);
 }
 
-.apx-header.is-scrolled .apx-header-inner {
+.apx-header.is-scrolled:not(.has-open-dropdown) .apx-header-inner {
   min-block-size: var(--header-height-scrolled);
 }
 
@@ -399,8 +399,7 @@ ul, ol {
 }
 
 .apx-dropdown-card.is-visible,
-.apx-nav-item.is-dropdown-open .apx-dropdown-card,
-.apx-nav-item:hover .apx-dropdown-card {
+.apx-nav-item.is-dropdown-open .apx-dropdown-card {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -2890,7 +2889,7 @@ ul, ol {
 }
 
 .apx-spec-pill-dimensions {
-  grid-column: span 2;
+  grid-column: 1 / -1;
 }
 
 .apx-spec-lbl {

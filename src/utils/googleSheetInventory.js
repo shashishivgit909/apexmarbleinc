@@ -96,6 +96,11 @@ export function normalizeSlabTitle(rawTitle) {
   if (t === 'EverestGold') t = 'Everest Gold';
   if (t === t.toUpperCase() && /[A-Z]/.test(t)) {
     t = t.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+  } else {
+    // Also normalize standalone ALL-CAPS words (4+ letters) for consistent Title Case formatting
+    t = t.replace(/\b[A-Z]{4,}\b/g, (word) =>
+      word.charAt(0) + word.slice(1).toLowerCase()
+    );
   }
   return t;
 }
@@ -207,9 +212,13 @@ export function transformSheetRowsToInventory(rows) {
     }
 
     // Format discount exactly as provided in the Google Sheet (e.g., "25%", "30%", "35%", "40%", "50%")
+    // (Quartzite slabs must never carry erroneous promo stickers)
     let discount = getVal(idxDiscount);
     if (discount && /^\d+(\.\d+)?$/.test(discount)) {
       discount = `${discount}%`;
+    }
+    if (matLower === 'quartzite') {
+      discount = '';
     }
 
     items.push({

@@ -24,14 +24,12 @@ export default function Header({ currentRoute = '/', onNavigate }) {
     setActiveDropdown(id);
   };
 
-  const scheduleCloseDropdown = () => {
+  const closeDropdownNow = () => {
     if (closeTimeoutRef.current) {
       clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
     }
-    // Keep dropdown stationary while user maneuvers or scrolls inside the menu
-    closeTimeoutRef.current = setTimeout(() => {
-      setActiveDropdown(null);
-    }, 320);
+    setActiveDropdown(null);
   };
 
   // 1. Important headings for desktop navigation headers
@@ -61,9 +59,17 @@ export default function Header({ currentRoute = '/', onNavigate }) {
         setActiveDropdown(null);
       }
     };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setActiveDropdown(null);
+        setSideMenuOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
       if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
     };
   }, []);
@@ -96,7 +102,9 @@ export default function Header({ currentRoute = '/', onNavigate }) {
   return (
     <header
       id="main-navigation-header"
-      className={`apx-header ${isScrolled ? 'is-scrolled' : ''}`}
+      className={`apx-header ${isScrolled ? 'is-scrolled' : ''} ${
+        activeDropdown ? 'has-open-dropdown' : ''
+      }`}
     >
       <div className="apx-container apx-header-inner">
         {/* LEFT: Original Company Logo (100% Untouched) + Architectural Typography */}
@@ -138,8 +146,7 @@ export default function Header({ currentRoute = '/', onNavigate }) {
                   <li
                     key={item.id}
                     className={`apx-nav-item ${hasSub ? 'has-folder' : ''} ${isOpen ? 'is-dropdown-open' : ''}`}
-                    onMouseEnter={() => hasSub && openDropdown(item.id)}
-                    onMouseLeave={() => hasSub && scheduleCloseDropdown()}
+                    onMouseEnter={() => (hasSub ? openDropdown(item.id) : closeDropdownNow())}
                   >
                     <a
                       href={item.href}
@@ -168,7 +175,6 @@ export default function Header({ currentRoute = '/', onNavigate }) {
                       <div
                         className={`apx-dropdown-card ${isOpen ? 'is-visible' : ''}`}
                         onMouseEnter={() => openDropdown(item.id)}
-                        onMouseLeave={() => scheduleCloseDropdown()}
                       >
                         <ul className="apx-dropdown-list">
                           {item.subItems.map((sub, idx) => (

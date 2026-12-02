@@ -401,8 +401,8 @@ export const pagesData = {
         "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/snowdonia_install-mKbM1QpzMcfQ1j3v.jpg"
       ],
       paragraphs: [
-        "Prefab Countertops are factory-crafted surfaces delivered pre-cut, pre-polished, and with finished edges to eliminate extensive on-site fabrication. They deliver uniform sizing, rapid installation, and significant cost savings for kitchens, vanities, remodels, and multi-unit developments.",
-        "At Apex Marble Inc., our prefab selections guarantee surface strength, color consistency, and edge precision—providing a reliable, efficient, and refined solution for fast project turnaround."
+        "Pre-Fab slabs are factory-crafted surfaces delivered pre-cut, pre-polished, and with finished edges to eliminate extensive on-site fabrication. They deliver uniform sizing, rapid installation, and significant cost savings for kitchens, vanities, remodels, and multi-unit developments.",
+        "At Apex Marble Inc., our Pre-Fab selections guarantee surface strength, color consistency, and edge precision—providing a reliable, efficient, and refined solution for fast project turnaround."
       ],
       metaLines: [
         { label: "Available Materials", value: "Granite • Quartzite • Marble • Quartz" },

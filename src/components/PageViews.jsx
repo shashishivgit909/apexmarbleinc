@@ -238,7 +238,7 @@ function ProductDetailModal({ product, onClose, onNavigate }) {
                   <span className="apx-spec-lbl">Dimensions</span>
                   <strong className="apx-spec-val apx-spec-val-dimensions">
                     {product.dimensions
-                      .split(/[,;]+/)
+                      .split(/[,;\n]+/)
                       .map((dim) => dim.trim())
                       .filter(Boolean)
                       .map((dim, idx) => (
@@ -485,6 +485,7 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
 
   // Helper for badge: strictly uses ONLY the Google Sheet columns (Discount, Inventory, Coming Soon, New Arrivals).
   // No manual or default discount badge is added if the Discount column in the sheet is blank.
+  // Quartzite slabs never receive erroneous promo stickers.
   const getProductBadge = (p) => {
     const invLower = (p.inventory || '').toLowerCase().trim();
     const comingSoonVal = (p.comingSoon || '').toLowerCase().trim();
@@ -501,8 +502,13 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
       return { text: 'Sold Out', type: 'sold' };
     }
 
-    // 2. Discount badge ONLY if the Discount column in the Google Sheet has a value
-    if (discVal && discVal !== '0%' && discVal !== '0') {
+    // 2. Discount badge ONLY if the Discount column in the Google Sheet has a value (never on Quartzite)
+    if (
+      pageKey !== 'quartzite-slabs' &&
+      discVal &&
+      discVal !== '0%' &&
+      discVal !== '0'
+    ) {
       const formattedDisc = discVal.toUpperCase().includes('OFF')
         ? discVal
         : `${discVal} OFF`;
@@ -1876,6 +1882,7 @@ export function AboutPage({ onNavigate }) {
                 <iframe
                   src={aboutPage.videoEmbedUrl}
                   title="Apex Marble Showroom Tour"
+                  referrerPolicy="strict-origin-when-cross-origin"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
                 />
