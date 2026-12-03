@@ -142,6 +142,17 @@ function PageHeroVideo({ videoSrc, poster, label = 'Apex Marble Showcase Video' 
   const videoRef = useRef(null);
   const [isPaused, setIsPaused] = useState(false);
 
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid || !videoSrc) return;
+    vid.muted = true;
+    vid.load();
+    const playPromise = vid.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {});
+    }
+  }, [videoSrc]);
+
   if (!videoSrc) return null;
 
   const togglePlayback = () => {
@@ -160,15 +171,16 @@ function PageHeroVideo({ videoSrc, poster, label = 'Apex Marble Showcase Video' 
     <section className="apx-hero-section apx-subpage-hero">
       <div className="apx-hero-stage apx-subpage-stage">
         <video
+          key={videoSrc}
           ref={videoRef}
           className="apx-hero-img apx-hero-video"
           src={videoSrc}
-          poster={poster}
+          poster={poster || undefined}
           autoPlay
           muted
           loop
           playsInline
-          preload="metadata"
+          preload="auto"
           aria-label={label}
         />
         <div className="apx-hero-scrim" />
@@ -759,14 +771,25 @@ export function ProductViewPage({ search = '', onNavigate }) {
 
           {/* 4. Quick Info Bar: Size / Finish */}
           <div className="apx-pd-quick-info-bar">
-            <span>
-              <strong>Size:</strong>{' '}
-              {dimensionLines.length > 0 ? dimensionLines.join(' , ') : 'N/A'}
-            </span>
-            <span className="apx-pd-quick-sep">/</span>
-            <span>
-              <strong>Finish:</strong> {product.finish || 'N/A'}
-            </span>
+            <div className="apx-pd-quick-group">
+              <span className="apx-pd-quick-label">Size</span>
+              <div className="apx-pd-size-chips">
+                {dimensionLines.length > 0 ? (
+                  dimensionLines.map((dim, idx) => (
+                    <span key={idx} className="apx-pd-size-chip">
+                      {dim}
+                    </span>
+                  ))
+                ) : (
+                  <span className="apx-pd-size-chip">N/A</span>
+                )}
+              </div>
+            </div>
+            <span className="apx-pd-quick-divider" aria-hidden="true" />
+            <div className="apx-pd-quick-group">
+              <span className="apx-pd-quick-label">Finish</span>
+              <span className="apx-pd-finish-val">{product.finish || 'N/A'}</span>
+            </div>
           </div>
 
           {/* 5. Stacked Product Details Container (Matches apexmarbleinc.com/product-view order) */}
@@ -994,9 +1017,6 @@ export function SlabsOverviewPage({ onNavigate }) {
                 onClick={() => onNavigate(cat.href)}
               >
                 <div className="apx-card-media">
-                  <span className="apx-card-series">
-                    {cat.badge || `COLLECTION 0${idx + 1}`}
-                  </span>
                   <img
                     src={cat.image}
                     alt={`${cat.title} ${cat.highlight}`}
@@ -1932,7 +1952,6 @@ export function TilesPage({ onNavigate }) {
     <div className="apx-page-wrap">
       <PageHeroVideo
         videoSrc={tilesPage.heroVideo}
-        poster={tilesPage.heroImages?.[0]}
         label="Apex Marble Tiles Showcase Video"
       />
 

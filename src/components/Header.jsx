@@ -9,9 +9,11 @@ export default function Header({ currentRoute = '/', onNavigate }) {
   const { company, navigation } = websiteData;
 
   const [activeDropdown, setActiveDropdown] = useState(null);
+  const [mobileExpandedId, setMobileExpandedId] = useState(null);
   const [sideMenuOpen, setSideMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const headerRef = useRef(null);
   const menuRef = useRef(null);
   const navRef = useRef(null);
   const closeTimeoutRef = useRef(null);
@@ -58,11 +60,17 @@ export default function Header({ currentRoute = '/', onNavigate }) {
       if (navRef.current && !navRef.current.contains(e.target)) {
         setActiveDropdown(null);
       }
+      if (headerRef.current && !headerRef.current.contains(e.target)) {
+        setMobileMenuOpen(false);
+        setMobileExpandedId(null);
+      }
     };
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setActiveDropdown(null);
         setSideMenuOpen(false);
+        setMobileMenuOpen(false);
+        setMobileExpandedId(null);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -97,6 +105,7 @@ export default function Header({ currentRoute = '/', onNavigate }) {
       closeTimeoutRef.current = null;
     }
     setActiveDropdown(null);
+    setMobileExpandedId(null);
     setSideMenuOpen(false);
     setMobileMenuOpen(false);
     if (onNavigate) {
@@ -106,6 +115,7 @@ export default function Header({ currentRoute = '/', onNavigate }) {
 
   return (
     <header
+      ref={headerRef}
       id="main-navigation-header"
       className={`apx-header ${isScrolled ? 'is-scrolled' : ''} ${
         activeDropdown ? 'has-open-dropdown' : ''
@@ -249,7 +259,13 @@ export default function Header({ currentRoute = '/', onNavigate }) {
           <button
             type="button"
             className={`apx-mobile-btn ${mobileMenuOpen ? 'is-active' : ''}`}
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            onClick={() => {
+              setMobileMenuOpen((prev) => {
+                const next = !prev;
+                if (!next) setMobileExpandedId(null);
+                return next;
+              });
+            }}
             aria-label={mobileMenuOpen ? 'Close Navigation Menu' : 'Open Navigation Menu'}
             aria-expanded={mobileMenuOpen}
           >
@@ -258,64 +274,79 @@ export default function Header({ currentRoute = '/', onNavigate }) {
         </div>
       </div>
 
-      {/* Mobile Drawer: Contains ALL Headings in Mobile View */}
+      {/* Mobile Drawer: Compact Overlay Below Header (Never Covers Entire Viewport) */}
       {mobileMenuOpen && (
-        <div className="apx-mobile-drawer" role="dialog" aria-label="Mobile Navigation Menu">
-          <div className="apx-container">
-            <ul className="apx-mobile-list">
-              {navigation.map((item) => {
-                const hasSub = item.subItems && item.subItems.length > 0;
-                const isExpanded = activeDropdown === item.id;
+        <>
+          <div
+            className="apx-mobile-backdrop"
+            aria-hidden="true"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setMobileExpandedId(null);
+            }}
+          />
+          <div className="apx-mobile-drawer" role="dialog" aria-label="Mobile Navigation Menu">
+            <div className="apx-container">
+              <ul className="apx-mobile-list">
+                {navigation.map((item) => {
+                  const hasSub = item.subItems && item.subItems.length > 0;
+                  const isExpanded = mobileExpandedId === item.id;
 
-                return (
-                  <li key={item.id} className="apx-mobile-item">
-                    <div className="apx-mobile-row">
-                      <a
-                        href={item.href}
-                        className="apx-mobile-link"
-                        onClick={(e) => handleLinkNavigate(e, item.href)}
-                      >
-                        {item.name}
-                      </a>
-                      {hasSub && (
-                        <button
-                          type="button"
-                          className="apx-mobile-expand"
-                          onClick={() => setActiveDropdown(isExpanded ? null : item.id)}
-                          aria-label={`Toggle ${item.name} submenu`}
+                  return (
+                    <li key={item.id} className="apx-mobile-item">
+                      <div className="apx-mobile-row">
+                        <a
+                          href={item.href}
+                          className={`apx-mobile-link ${isNavItemActive(item) ? 'is-active' : ''}`}
+                          onClick={(e) => handleLinkNavigate(e, item.href)}
                         >
-                          <ChevronDown
-                            size={18}
-                            style={{
-                              transform: isExpanded ? 'rotate(180deg)' : 'rotate(0)',
-                              transition: 'transform 0.25s'
-                            }}
-                          />
-                        </button>
-                      )}
-                    </div>
+                          {item.name}
+                        </a>
+                        {hasSub && (
+                          <button
+                            type="button"
+                            className="apx-mobile-expand"
+                            onClick={() =>
+                              setMobileExpandedId(isExpanded ? null : item.id)
+                            }
+                            aria-label={`Toggle ${item.name} submenu`}
+                            aria-expanded={isExpanded}
+                          >
+                            <ChevronDown
+                              size={17}
+                              style={{
+                                transform: isExpanded ? 'rotate(180deg)' : 'rotate(0)',
+                                transition: 'transform 0.25s'
+                              }}
+                            />
+                          </button>
+                        )}
+                      </div>
 
-                    {hasSub && isExpanded && (
-                      <ul className="apx-mobile-sublist">
-                        {item.subItems.map((sub, idx) => (
-                          <li key={idx}>
-                            <a
-                              href={sub.href}
-                              className="apx-mobile-sublink"
-                              onClick={(e) => handleLinkNavigate(e, sub.href)}
-                            >
-                              {sub.name}
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+                      {hasSub && isExpanded && (
+                        <ul className="apx-mobile-sublist">
+                          {item.subItems.map((sub, idx) => (
+                            <li key={idx}>
+                              <a
+                                href={sub.href}
+                                className={`apx-mobile-sublink ${
+                                  currentRoute === sub.href ? 'is-active' : ''
+                                }`}
+                                onClick={(e) => handleLinkNavigate(e, sub.href)}
+                              >
+                                {sub.name}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </div>
-        </div>
+        </>
       )}
     </header>
   );
