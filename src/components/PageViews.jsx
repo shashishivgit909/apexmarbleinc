@@ -1080,7 +1080,6 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
   const [brandFilter, setBrandFilter] = useState('all');
   const [discountFilter, setDiscountFilter] = useState('all');
   const [subMaterialFilter, setSubMaterialFilter] = useState('all');
-  const [arrivalFilter, setArrivalFilter] = useState('all');
   const [selectedProduct, setSelectedProduct] = useState(null);
 
   useEffect(() => {
@@ -1090,7 +1089,6 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
     setBrandFilter('all');
     setDiscountFilter('all');
     setSubMaterialFilter('all');
-    setArrivalFilter('all');
     setSelectedProduct(null);
   }, [pageKey]);
 
@@ -1228,18 +1226,9 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
     return Boolean(val && val !== 'no' && val !== 'false');
   };
 
-  const newArrivalCount = useMemo(
-    () => baseProducts.filter(isNewArrivalItem).length,
-    [baseProducts]
-  );
-
   // Filtered & sorted products
   const filteredProducts = useMemo(() => {
     let list = [...baseProducts];
-
-    if (arrivalFilter === 'new-only') {
-      list = list.filter(isNewArrivalItem);
-    }
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
@@ -1303,7 +1292,6 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
     return list;
   }, [
     baseProducts,
-    arrivalFilter,
     searchQuery,
     colorFilter,
     brandFilter,
@@ -1435,19 +1423,6 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
                 </select>
               </div>
 
-              {newArrivalCount > 0 && (
-                <div className="apx-select-pill">
-                  <label>Arrival</label>
-                  <select
-                    value={arrivalFilter}
-                    onChange={(e) => setArrivalFilter(e.target.value)}
-                  >
-                    <option value="all">All Slabs</option>
-                    <option value="new-only">New Arrivals ({newArrivalCount})</option>
-                  </select>
-                </div>
-              )}
-
               <div className="apx-select-pill">
                 <label>Color</label>
                 <select value={colorFilter} onChange={(e) => setColorFilter(e.target.value)}>
@@ -1506,7 +1481,6 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
                   setBrandFilter('all');
                   setDiscountFilter('all');
                   setSubMaterialFilter('all');
-                  setArrivalFilter('all');
                   setSortOrder('az');
                 }}
               >
