@@ -1080,6 +1080,7 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
   const [brandFilter, setBrandFilter] = useState('all');
   const [discountFilter, setDiscountFilter] = useState('all');
   const [subMaterialFilter, setSubMaterialFilter] = useState('all');
+  const [arrivalFilter, setArrivalFilter] = useState('all');
   const [selectedProduct, setSelectedProduct] = useState(null);
 
   useEffect(() => {
@@ -1089,6 +1090,7 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
     setBrandFilter('all');
     setDiscountFilter('all');
     setSubMaterialFilter('all');
+    setArrivalFilter('all');
     setSelectedProduct(null);
   }, [pageKey]);
 
@@ -1221,9 +1223,23 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
     return [...set].sort();
   }, [baseProducts, config, pageKey]);
 
+  const isNewArrivalItem = (p) => {
+    const val = (p?.newArrival || '').toLowerCase().trim();
+    return Boolean(val && val !== 'no' && val !== 'false');
+  };
+
+  const newArrivalCount = useMemo(
+    () => baseProducts.filter(isNewArrivalItem).length,
+    [baseProducts]
+  );
+
   // Filtered & sorted products
   const filteredProducts = useMemo(() => {
     let list = [...baseProducts];
+
+    if (arrivalFilter === 'new-only') {
+      list = list.filter(isNewArrivalItem);
+    }
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
@@ -1272,15 +1288,22 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
       }
     }
 
-    list.sort((a, b) =>
-      sortOrder === 'az'
+    list.sort((a, b) => {
+      if (sortOrder === 'new-arrival') {
+        const aNew = isNewArrivalItem(a) ? 1 : 0;
+        const bNew = isNewArrivalItem(b) ? 1 : 0;
+        if (aNew !== bNew) return bNew - aNew;
+        return (a.title || '').localeCompare(b.title || '');
+      }
+      return sortOrder === 'az'
         ? (a.title || '').localeCompare(b.title || '')
-        : (b.title || '').localeCompare(a.title || '')
-    );
+        : (b.title || '').localeCompare(a.title || '');
+    });
 
     return list;
   }, [
     baseProducts,
+    arrivalFilter,
     searchQuery,
     colorFilter,
     brandFilter,
@@ -1408,8 +1431,22 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
                 <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value)}>
                   <option value="az">A → Z</option>
                   <option value="za">Z → A</option>
+                  <option value="new-arrival">New Arrivals First</option>
                 </select>
               </div>
+
+              {newArrivalCount > 0 && (
+                <div className="apx-select-pill">
+                  <label>Arrival</label>
+                  <select
+                    value={arrivalFilter}
+                    onChange={(e) => setArrivalFilter(e.target.value)}
+                  >
+                    <option value="all">All Slabs</option>
+                    <option value="new-only">New Arrivals ({newArrivalCount})</option>
+                  </select>
+                </div>
+              )}
 
               <div className="apx-select-pill">
                 <label>Color</label>
@@ -1469,6 +1506,8 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
                   setBrandFilter('all');
                   setDiscountFilter('all');
                   setSubMaterialFilter('all');
+                  setArrivalFilter('all');
+                  setSortOrder('az');
                 }}
               >
                 Reset Filters
