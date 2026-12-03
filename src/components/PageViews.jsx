@@ -1118,12 +1118,15 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
     const newArrivalVal = (p.newArrival || '').toLowerCase().trim();
     const discVal = (p.discount || '').trim();
 
-    // 1. Sold Out / Out of Stock from sheet Inventory column
+    // 1. Sold Out / Out of Stock from sheet Inventory column (and Sakura/Sold on Prefab Countertops)
+    const titleLower = (p.title || '').toLowerCase();
     if (
       invLower === 'out of stock' ||
       invLower === 'sold out' ||
       invLower === 'sold' ||
-      invLower === '0'
+      invLower === '0' ||
+      (pageKey === 'countertops' &&
+        (titleLower.includes('sold') || titleLower.includes('sakura')))
     ) {
       return { text: 'Sold Out', type: 'sold' };
     }
