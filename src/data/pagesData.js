@@ -568,6 +568,7 @@ export const pagesData = {
     eyebrow: "TILE BRANDS",
     title: "Tile Brand Partners",
     subtitle: "A curated set of premium collaborations in porcelain, ceramic, mosaic, and natural stone tiles.",
+    heroVideo: "https://videos.pexels.com/video-files/5697985/5697985-uhd_2560_1440_30fps.mp4",
     heroImages: [
       "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/chatgpt-image-dec-26-2025-04_04_10-am-EIIhfudfXugILCD6.png",
       "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/tajmahal1_660x880-2-NQMaTK8lrfUhEPM7.png"
@@ -908,7 +909,7 @@ export const pagesData = {
         spec: "Visit our San Jose showroom to compare full-size Monarch Plank hardwood and GAIA vinyl boards in natural lighting.",
         link: "/contact",
         image: "https://lh3.googleusercontent.com/d/1zUdsf_5Zw54XqG0o_QnOkqprWu7jwkfd=w1200",
-        fallbackImage: "https://drive.google.com/thumbnail?id=1zUdsf_5Zw54XqG0o_QnOkqprWu7jwkfd&sz=s4000"
+        fallbackImage: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/hardwood-flooring-1-dtxtvytwzUAHqEty.jpg"
       },
       {
         category: "showroom",
@@ -920,7 +921,7 @@ export const pagesData = {
         spec: "Artisan European Oak and Walnut wide-plank hardwood sample boards available to view in person.",
         link: "https://monarchplank.com/pages/collection-overview",
         image: "https://lh3.googleusercontent.com/d/1uqIVlKYo61QFFxvkZ0UswVl1HDjYHYqm=w1200",
-        fallbackImage: "https://drive.google.com/thumbnail?id=1uqIVlKYo61QFFxvkZ0UswVl1HDjYHYqm&sz=s4000"
+        fallbackImage: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/hardwood-flooring-2-ZajH4kBVRS5YTc63.jpg"
       },
       {
         category: "showroom",
@@ -932,7 +933,7 @@ export const pagesData = {
         spec: "High-durability laminate and SPC rigid-core sample boards on display at Apex Marble.",
         link: "https://gaiafloor.com/",
         image: "https://lh3.googleusercontent.com/d/1TF_LNpOEniptnoHqvdvP4DjlV7nkO-2t=w1200",
-        fallbackImage: "https://drive.google.com/thumbnail?id=1TF_LNpOEniptnoHqvdvP4DjlV7nkO-2t&sz=s4000"
+        fallbackImage: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/hardwood-flooring-3-WlvlpPJQfbTdWp8Q.jpg"
       },
       {
         category: "showroom",
@@ -944,7 +945,7 @@ export const pagesData = {
         spec: "Complete GAIA eTERRA color palette arranged side-by-side for easy undertone comparison.",
         link: "https://gaiafloor.com/",
         image: "https://lh3.googleusercontent.com/d/1Ucqyq4CruVTiWK4g5GNr3NzxTffPaOBX=w1200",
-        fallbackImage: "https://drive.google.com/thumbnail?id=1Ucqyq4CruVTiWK4g5GNr3NzxTffPaOBX&sz=s4000"
+        fallbackImage: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/hardwood-flooring-4-0Xn16ETg4sY7Gi9k.jpg"
       },
       {
         category: "showroom",
@@ -956,7 +957,7 @@ export const pagesData = {
         spec: "Curated selection of natural oak, blonde, and warm honey planks stocked for fast project turnaround.",
         link: "/contact",
         image: "https://lh3.googleusercontent.com/d/14T7WuzNG4MaHPTV3BzUkf5NHDa8tNNfJ=w1200",
-        fallbackImage: "https://drive.google.com/thumbnail?id=14T7WuzNG4MaHPTV3BzUkf5NHDa8tNNfJ&sz=s4000"
+        fallbackImage: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/hardwood-flooring-5-Bw2xfTUkbP0up1GO.jpg"
       },
       {
         category: "showroom",
@@ -968,7 +969,7 @@ export const pagesData = {
         spec: "Compare grain textures, bevel profiles, and plank widths in our flooring gallery.",
         link: "/contact",
         image: "https://lh3.googleusercontent.com/d/1zuzI1cmKi-TAY6Oo_tlgKqug9ZuwT12f=w1200",
-        fallbackImage: "https://drive.google.com/thumbnail?id=1zuzI1cmKi-TAY6Oo_tlgKqug9ZuwT12f&sz=s4000"
+        fallbackImage: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/hardwood-flooring-6-iNZgPjIW6jPRbnep.jpg"
       },
       // Tab 5: GAIA Eterra (12)
       {
@@ -1171,6 +1172,7 @@ export const pagesData = {
     title: "Gallery",
     subtitle:
       "Explore completed residential and commercial stone installations alongside our San Jose slab warehouse and showroom displays.",
+    heroVideo: "https://videos.pexels.com/video-files/7578540/7578540-uhd_3840_2160_30fps.mp4",
     images: [
       "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/shutterstock-1897788874-1600-1000-80-IFApVmdOjU8ey5N6.jpg",
       "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/36321787-2162176013793107-6667913907878756352-n-300-800-80-8YGp5G4VsDNZLEz7.jpg",

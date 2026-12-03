@@ -36,106 +36,101 @@ export const websiteData = {
         { name: "Promotional Slabs", href: "/promotional-slabs" }
       ]
     },
+    { id: "tiles", name: "Tiles", href: "/tiles" },
     {
-      id: "tiles",
-      name: "Tiles",
-      href: "/tiles",
+      id: "pre-fab",
+      name: "Pre-Fab",
+      href: "/pre-fab",
       subItems: [
-        { name: "Tiles", href: "/tiles" },
-        { name: "Promotional Tiles", href: "/promotional-tiles" }
+        { name: "Countertops", href: "/countertops" },
+        { name: "ShowerPanels", href: "/showerpanels" }
       ]
     },
-    { id: "pre-fab", name: "Pre-Fab", href: "/pre-fab" },
     { id: "flooring", name: "Flooring", href: "/flooring" },
-    { id: "showerpanels", name: "ShowerPanels", href: "/showerpanels" },
     { id: "gallery", name: "Gallery", href: "/gallery" },
-    { id: "store", name: "Store", href: "/store" },
     { id: "about", name: "About", href: "/about" },
     { id: "faq", name: "FAQ", href: "/faq" },
     { id: "contact", name: "Contact", href: "/contact" }
   ],
 
-  // 10 Authentic Apex Showroom/Warehouse Hero Slides from https://www.apexmarbleinc.com/
+  // 11 Official Apex Marble Showroom, Warehouse & Architectural Hero Slides
   heroSlides: [
     {
+      id: 1,
+      url: "/images/hero-1.jpg",
+      alt: "Dramatic Black & White Veined Marble Waterfall Kitchen Island and Backsplash",
+      title: "Dramatic Natural Stone Kitchens",
+      subtitle: "Statement waterfall islands and full-height veined marble backsplashes"
+    },
+    {
       id: 2,
-      url: "/images/slide-2.webp",
-      remoteUrl: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/photo-nov-11-2025-9-45-40-am-1-6evskpxwv50x7prs-TXUNM9L1ZGgH19ri.webp",
-      alt: "Apex Marble Slab 2",
-      title: "Mastercrafted Elegance",
-      subtitle: "Transforming residences across Silicon Valley for over 18 years"
+      url: "/images/hero-2.jpg",
+      alt: "Exotic Green & Gold Quartzite Waterfall Island Kitchen",
+      title: "Rare & Exotic Quartzite",
+      subtitle: "Luminous natural movement crafted for luxury Silicon Valley residences"
     },
     {
       id: 3,
-      url: "/images/slide-3.webp",
-      remoteUrl: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/photo-nov-11-2025-9-38-27-am-1-gdmqdswvuvor2p4x-OIifDw24JyXL3uFc.webp",
-      alt: "Apex Marble Slab 3",
-      title: "Waterfall Islands & Backsplashes",
-      subtitle: "Impeccable structural integrity and seamless movement"
+      url: "/images/hero-3.jpg",
+      alt: "Architectural Grey & Gold Veined Stone Wine Bar Counter",
+      title: "Architectural Stone Bars & Entertaining",
+      subtitle: "Bespoke bookmatched surfaces for modern residential and commercial spaces"
     },
     {
       id: 4,
-      url: "/images/slide-4.jpeg",
-      remoteUrl: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/whatsapp-image-2026-05-06-at-01.56.15-1-OjS1UytsQQlsPBoh.jpeg",
-      alt: "Apex Marble Slab 4",
-      title: "Rare & Exotic Quartzite",
-      subtitle: "Heat, stain, and scratch-resistant natural brilliance"
+      url: "/images/hero-4.jpg",
+      alt: "Apex Marble Warehouse 1 Natural Stone Slab Showroom",
+      title: "Apex Marble Warehouse 1",
+      subtitle: "Walk our San Jose natural stone warehouse and hand-select your exact slab"
     },
     {
       id: 5,
-      url: "/images/slide-5.jpg",
-      remoteUrl: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/img_2437-1-wv59qU834uMunLiB.JPG",
-      alt: "Apex Marble Slab 5",
-      title: "Signature Granite & Quartz",
-      subtitle: "Enduring resilience for contemporary and classic architecture"
+      url: "/images/hero-5.jpg",
+      alt: "Apex Marble Warehouse White Veined Marble and Quartzite Slab Bundles",
+      title: "Direct Quarry Slab Selection",
+      subtitle: "Full bundles of hand-inspected marble and quartzite slabs in stock"
     },
     {
       id: 6,
-      url: "/images/slide-6.png",
-      remoteUrl: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/chatgpt-image-mar-25-2026-10_28_17-pm-Ypxok8qhrK8Eradm.png",
-      alt: "Apex Marble Slab 6",
-      title: "Custom Cut & Polish",
-      subtitle: "Meticulous fabrication tailored to your vision"
+      url: "/images/hero-6.jpg",
+      alt: "Apex Marble End of Year In-Stock Quartz Clearance Sale — 35% OFF All In-Stock Quartz",
+      title: "In-Stock Quartz Clearance Sale — 35% OFF",
+      subtitle: "All in-stock quartz including Apex Quartz, Cambria, and Silestone"
     },
     {
       id: 7,
-      url: "/images/slide-7.jpg",
-      remoteUrl: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/unnamed---2026-03-19t125630.633-xw6teDPaKGubUoCo.jpg",
-      alt: "Apex Marble Slab 7",
-      title: "Silicon Valley Slab Showroom",
-      subtitle: "Visit our San Jose warehouse and hand-pick your slab"
+      url: "/images/hero-7.jpg",
+      alt: "Apex Marble Warehouse Dark Veined and Warm Neutral Quartzite Slabs",
+      title: "Signature Dark & Neutral Slabs",
+      subtitle: "Over 250+ natural and engineered stone varieties ready for viewing"
     },
     {
       id: 8,
-      url: "/images/slide-8.png",
-      remoteUrl: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/chatgpt-image-mar-1-2026-04_03_57-am-ylT9GCIrwyn12yXr.png",
-      alt: "Apex Marble Slab 8",
-      title: "Architectural Stone Works",
-      subtitle: "From custom fireplaces to full-height feature walls"
+      url: "/images/hero-8.jpg",
+      alt: "Warm Cream Veined Stone Waterfall Island, Backsplash & Range Hood",
+      title: "Seamless Kitchen Architecture",
+      subtitle: "Matched slabs across islands, backsplashes, and custom range hoods"
     },
     {
       id: 9,
-      url: "/images/slide-9.png",
-      remoteUrl: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/c8c9fceb-5cd2-4dc1-8a2f-44af16805359-1-ZP1DDaIK157Mxl6U.png",
-      alt: "Apex Marble Slab 9",
-      title: "Commercial & Residential Prestige",
-      subtitle: "Chosen by leading interior designers and custom builders"
+      url: "/images/hero-9.jpg",
+      alt: "Bright White Calacatta Waterfall Kitchen Island with Garden View",
+      title: "Timeless Calacatta Elegance",
+      subtitle: "Mastercrafted luxury surfaces built to stand the test of time"
     },
     {
       id: 10,
-      url: "/images/slide-10.png",
-      remoteUrl: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/chatgpt-image-mar-1-2026-03_54_57-am-VtihBQRCOQftzdpq.png",
-      alt: "Apex Marble Slab 10",
-      title: "Ultra-Durable Porcelain & Dekton",
-      subtitle: "UV-resistant outdoor kitchens and weatherproof surfaces"
+      url: "/images/hero-10.jpg",
+      alt: "Apex Marble San Jose Quartz Slab Warehouse Inventory",
+      title: "Expansive San Jose Warehouse",
+      subtitle: "Thousands of full-size slabs curated for homeowners, designers, and builders"
     },
     {
       id: 11,
-      url: "/images/slide-11.jpg",
-      remoteUrl: "https://assets.zyrosite.com/A1az8Ze6q1IGrDxp/unnamed---2026-03-19t130647.022-CjDT66QAT4CYMX84.jpg",
-      alt: "Apex Marble Slab 11",
-      title: "Endless Design Possibilities",
-      subtitle: "Explore our vast inventory of over 100+ slab varieties"
+      url: "/images/hero-11.jpg",
+      alt: "Apex Marble Warehouse 1 Natural Stone Showroom Wide View",
+      title: "Silicon Valley’s Trusted Stone Showroom",
+      subtitle: "18 years of natural stone expertise at 1740 Junction Ave, San Jose"
     }
   ],
 

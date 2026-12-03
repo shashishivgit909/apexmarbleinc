@@ -107,29 +107,12 @@ export default function MaterialsShowcase({ onNavigate }) {
                 <div className="apx-card-info">
                   <div className="apx-card-heading-row">
                     <h3 className="apx-card-title">{item.title}</h3>
-                    <span className="apx-card-status">In Stock</span>
-                  </div>
-
-                  {/* <p className="apx-card-desc">{item.description}</p>   */}
-
-                  {/* <ul className="apx-card-features">
-                    {item.features.map((feat, fIdx) => (
-                      <li key={fIdx} className="apx-feature-tag">
-                        <CheckCircle2 size={12} />
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul> */}
-
-                  <div className="apx-card-action">
-                    <a
-                      href={item.href}
-                      onClick={(e) => handleCardNavigate(e, item.href)}
-                      className="apx-card-link"
-                    >
-                      <span>Inquire About {item.title} Slabs</span>
-                      <ArrowUpRight size={15} className="apx-card-arrow" />
-                    </a>
+                    <div className="apx-card-meta-right">
+                      <span className="apx-card-status">In Stock</span>
+                      <span className="apx-card-circle-arrow" aria-hidden="true">
+                        <ArrowUpRight size={15} className="apx-card-arrow" />
+                      </span>
+                    </div>
                   </div>
                 </div>
               </article>

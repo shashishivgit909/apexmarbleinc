@@ -76,7 +76,12 @@ export default function Header({ currentRoute = '/', onNavigate }) {
 
   const isNavItemActive = (item) => {
     if (item.href === currentRoute) return true;
-    if (item.id === 'pre-fab' && (currentRoute === '/pre-fab' || currentRoute === '/countertops')) {
+    if (
+      item.id === 'pre-fab' &&
+      (currentRoute === '/pre-fab' ||
+        currentRoute === '/countertops' ||
+        currentRoute === '/showerpanels')
+    ) {
       return true;
     }
     if (item.subItems && item.subItems.some((sub) => sub.href === currentRoute)) {

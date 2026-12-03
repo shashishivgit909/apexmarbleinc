@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -132,6 +132,55 @@ function PageSlideshow({ slides, altPrefix = 'Apex Marble Showroom' }) {
             </button>
           </div>
         )}
+      </div>
+    </section>
+  );
+}
+
+// Reusable architectural hero video banner (for Tiles & Gallery pages)
+function PageHeroVideo({ videoSrc, poster, label = 'Apex Marble Showcase Video' }) {
+  const videoRef = useRef(null);
+  const [isPaused, setIsPaused] = useState(false);
+
+  if (!videoSrc) return null;
+
+  const togglePlayback = () => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (vid.paused) {
+      vid.play().catch(() => {});
+      setIsPaused(false);
+    } else {
+      vid.pause();
+      setIsPaused(true);
+    }
+  };
+
+  return (
+    <section className="apx-hero-section apx-subpage-hero">
+      <div className="apx-hero-stage apx-subpage-stage">
+        <video
+          ref={videoRef}
+          className="apx-hero-img apx-hero-video"
+          src={videoSrc}
+          poster={poster}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          aria-label={label}
+        />
+        <div className="apx-hero-scrim" />
+        <button
+          type="button"
+          className="apx-hero-video-toggle"
+          onClick={togglePlayback}
+          aria-label={isPaused ? 'Play Video' : 'Pause Video'}
+        >
+          {isPaused ? <Play size={16} /> : <Pause size={16} />}
+          <span>{isPaused ? 'Play' : 'Pause'}</span>
+        </button>
       </div>
     </section>
   );
@@ -337,6 +386,583 @@ function ProductDetailModal({ product, onClose, onNavigate }) {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+const PRODUCT_CATEGORY_META = {
+  'quartzite-slabs': { href: '/quartzite-slabs', label: 'Quartzite', materialKey: 'quartzite' },
+  'granite-slabs': { href: '/granite-slabs', label: 'Granite', materialKey: 'granite' },
+  'marble-slabs': { href: '/marble-slabs', label: 'Marble', materialKey: 'marble' },
+  'quartz-slabs': { href: '/quartz-slabs', label: 'Quartz', materialKey: 'quartz' },
+  'porcelain-slabs': { href: '/porcelain-slabs', label: 'Porcelain', materialKey: 'porcelain' },
+  'dekton-slabs': { href: '/dekton-slabs', label: 'Dekton', materialKey: 'dekton' },
+  'specialty-slabs': { href: '/specialty-slabs', label: 'Specialty Slabs', materialKey: 'specialty' },
+  'promotional-slabs': { href: '/promotional-slabs', label: 'Promotional Slabs', materialKey: 'promotional material' },
+  'countertops': { href: '/countertops', label: 'Countertops', materialKey: 'prefab countertop' },
+  'pre-fab': { href: '/pre-fab', label: 'Pre-Fab', materialKey: 'prefab countertop' }
+};
+
+function resolveProductCategory(product, fromParam) {
+  const normalizedFrom = (fromParam || '').toLowerCase().trim();
+  if (normalizedFrom && PRODUCT_CATEGORY_META[normalizedFrom]) {
+    return { key: normalizedFrom, ...PRODUCT_CATEGORY_META[normalizedFrom] };
+  }
+  const mat = (product?.material || '').toLowerCase().trim();
+  if (mat === 'quartzite') return { key: 'quartzite-slabs', ...PRODUCT_CATEGORY_META['quartzite-slabs'] };
+  if (mat === 'granite') return { key: 'granite-slabs', ...PRODUCT_CATEGORY_META['granite-slabs'] };
+  if (mat === 'marble') return { key: 'marble-slabs', ...PRODUCT_CATEGORY_META['marble-slabs'] };
+  if (mat === 'quartz') return { key: 'quartz-slabs', ...PRODUCT_CATEGORY_META['quartz-slabs'] };
+  if (mat === 'porcelain') return { key: 'porcelain-slabs', ...PRODUCT_CATEGORY_META['porcelain-slabs'] };
+  if (mat === 'dekton') return { key: 'dekton-slabs', ...PRODUCT_CATEGORY_META['dekton-slabs'] };
+  if (mat === 'promotional material') return { key: 'promotional-slabs', ...PRODUCT_CATEGORY_META['promotional-slabs'] };
+  if (mat === 'prefab countertop') return { key: 'countertops', ...PRODUCT_CATEGORY_META['countertops'] };
+  if (mat === 'specialty' || mat === 'onyz' || mat === 'onyx' || mat === 'traventine' || mat === 'travertine') {
+    return { key: 'specialty-slabs', ...PRODUCT_CATEGORY_META['specialty-slabs'] };
+  }
+  return { key: 'slabs', href: '/slabs', label: 'Slabs', materialKey: '' };
+}
+
+function getCollectionProducts(inventory, categoryKey, materialKey) {
+  if (!inventory || inventory.length === 0) return [];
+  if (categoryKey === 'specialty-slabs') {
+    return inventory.filter((p) => {
+      const m = (p.material || '').toLowerCase().trim();
+      const backlink = (p.backlinkUrl || '').toLowerCase();
+      const cat = (p.categoryName || '').toLowerCase();
+      return (
+        m === 'specialty' ||
+        m === 'onyz' ||
+        m === 'onyx' ||
+        m === 'traventine' ||
+        m === 'travertine' ||
+        backlink.includes('specialty-slabs') ||
+        cat.includes('speciality') ||
+        cat.includes('specialty')
+      );
+    });
+  }
+  if (categoryKey === 'promotional-slabs') {
+    return inventory.filter(
+      (p) =>
+        (p.material || '').toLowerCase().trim() === 'promotional material' ||
+        (p.discount && p.discount !== '' && p.discount !== '0%')
+    );
+  }
+  if (materialKey) {
+    return inventory.filter(
+      (p) => (p.material || '').toLowerCase().trim() === materialKey
+    );
+  }
+  return inventory;
+}
+
+// Dedicated Product Detail Page (/product-view?id=Antares)
+export function ProductViewPage({ search = '', onNavigate }) {
+  const { inventory: liveInventory } = useGoogleSheetInventory();
+  const [imageState, setImageState] = useState({ productId: '', idx: 0 });
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  const params = useMemo(() => new URLSearchParams(search), [search]);
+  const productIdParam = (params.get('id') || '').trim();
+  const fromParam = (params.get('from') || '').trim();
+
+  const product = useMemo(() => {
+    if (!productIdParam || !liveInventory || liveInventory.length === 0) return null;
+    const lowerTarget = productIdParam.toLowerCase();
+    return (
+      liveInventory.find((p) => p.id === productIdParam) ||
+      liveInventory.find((p) => (p.id || '').toLowerCase() === lowerTarget) ||
+      liveInventory.find((p) => (p.title || '').toLowerCase() === lowerTarget) ||
+      liveInventory.find(
+        (p) => (p.id || '').replace(/_/g, ' ').toLowerCase() === lowerTarget.replace(/_/g, ' ')
+      ) ||
+      null
+    );
+  }, [liveInventory, productIdParam]);
+
+  const category = useMemo(
+    () => resolveProductCategory(product, fromParam),
+    [product, fromParam]
+  );
+
+  const categoryProducts = useMemo(() => {
+    const list = getCollectionProducts(liveInventory, category.key, category.materialKey);
+    return [...list].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+  }, [liveInventory, category]);
+
+  const { prevProduct, nextProduct } = useMemo(() => {
+    if (!product || categoryProducts.length <= 1) {
+      return { prevProduct: null, nextProduct: null };
+    }
+    const idx = categoryProducts.findIndex((p) => p.id === product.id);
+    if (idx === -1) {
+      return { prevProduct: null, nextProduct: null };
+    }
+    const prevIdx = (idx - 1 + categoryProducts.length) % categoryProducts.length;
+    const nextIdx = (idx + 1) % categoryProducts.length;
+    return {
+      prevProduct: categoryProducts[prevIdx],
+      nextProduct: categoryProducts[nextIdx]
+    };
+  }, [product, categoryProducts]);
+
+  const imgs = useMemo(() => {
+    if (!product) return [];
+    return product.images && product.images.length > 0
+      ? product.images
+      : [product.image].filter(Boolean);
+  }, [product]);
+
+  const fallbacks = useMemo(() => {
+    if (!product) return [];
+    return product.fallbackImages && product.fallbackImages.length > 0
+      ? product.fallbackImages
+      : [product.fallbackImage].filter(Boolean);
+  }, [product]);
+
+  const activeImgIdx =
+    product && imageState.productId === product.id && imageState.idx < imgs.length
+      ? imageState.idx
+      : 0;
+
+  const setActiveImgIdx = (nextIdx) => {
+    if (!product || imgs.length === 0) return;
+    const wrapped = (nextIdx + imgs.length) % imgs.length;
+    setImageState({ productId: product.id, idx: wrapped });
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && lightboxOpen) {
+        setLightboxOpen(false);
+      } else if (e.key === 'ArrowLeft' && imgs.length > 1) {
+        setActiveImgIdx(activeImgIdx - 1);
+      } else if (e.key === 'ArrowRight' && imgs.length > 1) {
+        setActiveImgIdx(activeImgIdx + 1);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  });
+
+  if (!product) {
+    return (
+      <div className="apx-page-wrap">
+        <section className="apx-pd-section">
+          <div className="apx-pd-container">
+            <div className="apx-empty-state">
+              <h1 className="apx-section-title">Slab Not Found</h1>
+              <p>We could not locate the requested slab in our current inventory.</p>
+              <a
+                href="/slabs"
+                className="apx-btn-primary"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('/slabs');
+                }}
+              >
+                <span>Explore All Slabs</span>
+                <ArrowUpRight size={15} />
+              </a>
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  const openSlab = (targetSlab) => {
+    if (!targetSlab) return;
+    setLightboxOpen(false);
+    const fromSuffix = category.key && category.key !== 'slabs'
+      ? `&from=${encodeURIComponent(category.key)}`
+      : '';
+    onNavigate(`/product-view?id=${encodeURIComponent(targetSlab.id)}${fromSuffix}`);
+  };
+
+  // Batch / Block visibility rule (never show warehouse rack locations on Cambria / Silestone / non-AQ Quartz)
+  const rawBatch = (product.batch || '').trim();
+  const isQuartzOrCambriaOrSilestone =
+    (product.material || '').toLowerCase() === 'quartz' ||
+    (product.brand || '').toLowerCase().includes('cambria') ||
+    (product.brand || '').toLowerCase().includes('silestone') ||
+    (product.title || '').toLowerCase().includes('cambria') ||
+    (product.title || '').toLowerCase().includes('silestone');
+  const showBatch =
+    rawBatch &&
+    (!isQuartzOrCambriaOrSilestone || /^#?AQ[A-Z]*\d{3,6}$/i.test(rawBatch));
+
+  const isQuartzite = (product.material || '').toLowerCase().trim() === 'quartzite';
+  const showDiscount = !isQuartzite && product.discount && product.discount !== '0%';
+  const hasPricing = Boolean(showDiscount || product.msrp || product.promoPrice || product.inventory);
+
+  const dimensionLines = product.dimensions
+    ? product.dimensions
+        .split(/[,;\n]+/)
+        .map((dim) => dim.trim())
+        .filter(Boolean)
+    : [];
+
+  const applicationTags = product.applications
+    ? product.applications
+        .split(/[,;•]+/)
+        .map((tag) => tag.trim())
+        .filter(Boolean)
+    : [];
+
+  return (
+    <div className="apx-page-wrap">
+      <section className="apx-pd-section">
+        <div className="apx-pd-container">
+          {/* 1. Top Navigation Bar: Prev Slab | Next Slab & Back to Category */}
+          <div className="apx-pd-nav-bar">
+            <div className="apx-pd-nav-group">
+              {prevProduct && (
+                <button
+                  type="button"
+                  className="apx-pd-nav-btn"
+                  onClick={() => openSlab(prevProduct)}
+                  title={`Previous: ${prevProduct.title}`}
+                >
+                  <ChevronLeft size={15} />
+                  <span>Previous</span>
+                </button>
+              )}
+            </div>
+
+            <div className="apx-pd-nav-group is-right">
+              {nextProduct && (
+                <button
+                  type="button"
+                  className="apx-pd-nav-btn"
+                  onClick={() => openSlab(nextProduct)}
+                  title={`Next: ${nextProduct.title}`}
+                >
+                  <span>Next</span>
+                  <ChevronRight size={15} />
+                </button>
+              )}
+              <a
+                href={category.href}
+                className="apx-pd-nav-btn is-back-btn"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate(category.href);
+                }}
+              >
+                <span>Back to {category.label}</span>
+              </a>
+            </div>
+          </div>
+
+          {/* 2. Centered Slab Title & Material Subtitle */}
+          <header className="apx-pd-header">
+            <h1 className="apx-pd-title">
+              {product.title}
+              <span>{product.material || category.label}</span>
+            </h1>
+          </header>
+
+          {/* 3. Gallery Row: Prev/Next Image Bar + Main Image Stage + Vertical Thumbnails */}
+          <div className="apx-pd-gallery-row">
+            <div className="apx-pd-main-stage-container">
+              {imgs.length > 1 && (
+                <div className="apx-pd-image-nav-row">
+                  <button
+                    type="button"
+                    className="apx-pd-img-nav-btn"
+                    onClick={() => setActiveImgIdx(activeImgIdx - 1)}
+                    aria-label="Previous Image"
+                  >
+                    <ChevronLeft size={15} />
+                    <span>Prev</span>
+                  </button>
+                  <span className="apx-pd-img-counter">
+                    {activeImgIdx + 1} / {imgs.length}
+                  </span>
+                  <button
+                    type="button"
+                    className="apx-pd-img-nav-btn"
+                    onClick={() => setActiveImgIdx(activeImgIdx + 1)}
+                    aria-label="Next Image"
+                  >
+                    <span>Next</span>
+                    <ChevronRight size={15} />
+                  </button>
+                </div>
+              )}
+
+              <div className="apx-pd-main-stage">
+                <img
+                  key={`${product.id}-${activeImgIdx}`}
+                  src={imgs[activeImgIdx] || product.image}
+                  alt={product.title}
+                  className="apx-pd-main-img"
+                  onClick={() => setLightboxOpen(true)}
+                  onError={(e) => {
+                    const fb = fallbacks[activeImgIdx] || product.fallbackImage;
+                    if (fb && e.target.src !== fb) {
+                      e.target.src = fb;
+                    } else if (!e.target.dataset.localFallback) {
+                      e.target.dataset.localFallback = 'true';
+                      e.target.src = '/images/material-quartzite.jpg';
+                    }
+                  }}
+                />
+                {imgs.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      className="apx-pd-stage-arrow is-prev"
+                      onClick={() => setActiveImgIdx(activeImgIdx - 1)}
+                      aria-label="Previous Slab Photo"
+                    >
+                      <ChevronLeft size={22} />
+                    </button>
+                    <button
+                      type="button"
+                      className="apx-pd-stage-arrow is-next"
+                      onClick={() => setActiveImgIdx(activeImgIdx + 1)}
+                      aria-label="Next Slab Photo"
+                    >
+                      <ChevronRight size={22} />
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {imgs.length > 1 && (
+              <div className="apx-pd-thumbs-col" role="list" aria-label="Slab Views">
+                {imgs.map((imgUrl, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    className={`apx-pd-thumb-btn ${idx === activeImgIdx ? 'is-active' : ''}`}
+                    onClick={() => setActiveImgIdx(idx)}
+                    aria-label={`View ${product.title} photo ${idx + 1}`}
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={`${product.title} view ${idx + 1}`}
+                      onError={(e) => {
+                        const fb = fallbacks[idx];
+                        if (fb && e.target.src !== fb) e.target.src = fb;
+                      }}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 4. Quick Info Bar: Size / Finish */}
+          <div className="apx-pd-quick-info-bar">
+            <span>
+              <strong>Size:</strong>{' '}
+              {dimensionLines.length > 0 ? dimensionLines.join(' , ') : 'N/A'}
+            </span>
+            <span className="apx-pd-quick-sep">/</span>
+            <span>
+              <strong>Finish:</strong> {product.finish || 'N/A'}
+            </span>
+          </div>
+
+          {/* 5. Stacked Product Details Container (Matches apexmarbleinc.com/product-view order) */}
+          <div className="apx-pd-details-container">
+            {/* Description */}
+            {product.description && (
+              <div className="apx-pd-block">
+                <h2 className="apx-pd-sub-head">Description</h2>
+                <p className="apx-pd-desc-text">{product.description}</p>
+              </div>
+            )}
+
+            {/* Specifications */}
+            <div className="apx-pd-block">
+              <h2 className="apx-pd-sub-head">Specifications</h2>
+              <div className="apx-pd-specs-grid">
+                {showBatch && (
+                  <div className="apx-pd-spec-box">
+                    <span className="apx-pd-spec-label">Batch / Block</span>
+                    <strong className="apx-pd-spec-val">{rawBatch}</strong>
+                  </div>
+                )}
+                {dimensionLines.length > 0 && (
+                  <div className="apx-pd-spec-box apx-pd-spec-box-dimensions">
+                    <span className="apx-pd-spec-label">Dimensions</span>
+                    <strong className="apx-pd-spec-val apx-spec-val-dimensions">
+                      {dimensionLines.map((dim, idx) => (
+                        <span key={idx} className="apx-dimension-line">
+                          {dim}
+                        </span>
+                      ))}
+                    </strong>
+                  </div>
+                )}
+                {product.area && (
+                  <div className="apx-pd-spec-box">
+                    <span className="apx-pd-spec-label">Area (Sq. Ft.)</span>
+                    <strong className="apx-pd-spec-val">{product.area} sq. ft.</strong>
+                  </div>
+                )}
+                {product.thickness && (
+                  <div className="apx-pd-spec-box">
+                    <span className="apx-pd-spec-label">Thickness</span>
+                    <strong className="apx-pd-spec-val">{product.thickness}</strong>
+                  </div>
+                )}
+                {product.finish && (
+                  <div className="apx-pd-spec-box">
+                    <span className="apx-pd-spec-label">Finish</span>
+                    <strong className="apx-pd-spec-val">{product.finish}</strong>
+                  </div>
+                )}
+                {product.backsplash && (
+                  <div className="apx-pd-spec-box">
+                    <span className="apx-pd-spec-label">Backsplash</span>
+                    <strong className="apx-pd-spec-val">{product.backsplash}</strong>
+                  </div>
+                )}
+                {product.brand && product.brand !== 'Other' && (
+                  <div className="apx-pd-spec-box">
+                    <span className="apx-pd-spec-label">Brand</span>
+                    <strong className="apx-pd-spec-val">{product.brand}</strong>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Pricing & Availability */}
+            {hasPricing && (
+              <div className="apx-pd-block">
+                <h2 className="apx-pd-sub-head">Pricing &amp; Availability</h2>
+                <div className="apx-pd-specs-grid">
+                  {showDiscount && (
+                    <div className="apx-pd-spec-box apx-pd-discount-highlight">
+                      <span className="apx-pd-spec-label">Discount</span>
+                      <strong className="apx-pd-spec-val">
+                        {product.discount.toUpperCase().includes('OFF')
+                          ? product.discount
+                          : `${product.discount} OFF`}
+                      </strong>
+                    </div>
+                  )}
+                  {product.msrp && (
+                    <div className="apx-pd-spec-box">
+                      <span className="apx-pd-spec-label">MSRP</span>
+                      <strong className="apx-pd-spec-val">
+                        {product.msrp.startsWith('$') ? product.msrp : `$${product.msrp}`}
+                      </strong>
+                    </div>
+                  )}
+                  {product.promoPrice && (
+                    <div className="apx-pd-spec-box">
+                      <span className="apx-pd-spec-label">Promo Price</span>
+                      <strong className="apx-pd-spec-val">
+                        {product.promoPrice.startsWith('$')
+                          ? product.promoPrice
+                          : `$${product.promoPrice}`}
+                      </strong>
+                    </div>
+                  )}
+                  {product.inventory && (
+                    <div className="apx-pd-spec-box">
+                      <span className="apx-pd-spec-label">Inventory</span>
+                      <strong className="apx-pd-spec-val">{product.inventory}</strong>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Applications */}
+            {applicationTags.length > 0 && (
+              <div className="apx-pd-block">
+                <h2 className="apx-pd-sub-head">Applications</h2>
+                <div className="apx-pd-apps-row">
+                  {applicationTags.map((tag, idx) => (
+                    <span key={idx} className="apx-pd-app-tag">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Primary CTA Buttons */}
+            <div className="apx-pd-cta-wrap">
+              <a
+                href="/contact"
+                className="apx-btn-primary"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('/contact');
+                }}
+              >
+                <span>Request A Quote for {product.title}</span>
+                <ArrowUpRight size={15} />
+              </a>
+              <a href="tel:+14082781300" className="apx-btn-secondary">
+                <Phone size={15} />
+                <span>(408) 278-1300</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Fullscreen Lightbox Zoom Modal when clicking main slab photo */}
+      {lightboxOpen && (
+        <div
+          className="apx-modal-backdrop"
+          onClick={() => setLightboxOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${product.title} Full Image Preview`}
+        >
+          <div className="apx-lightbox-only" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="apx-modal-close"
+              onClick={() => setLightboxOpen(false)}
+              aria-label="Close Image Preview"
+            >
+              <X size={20} />
+            </button>
+            {imgs.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="apx-pd-stage-arrow is-prev"
+                  onClick={() => setActiveImgIdx(activeImgIdx - 1)}
+                  aria-label="Previous Image"
+                >
+                  <ChevronLeft size={22} />
+                </button>
+                <button
+                  type="button"
+                  className="apx-pd-stage-arrow is-next"
+                  onClick={() => setActiveImgIdx(activeImgIdx + 1)}
+                  aria-label="Next Image"
+                >
+                  <ChevronRight size={22} />
+                </button>
+              </>
+            )}
+            <img
+              src={imgs[activeImgIdx] || product.image}
+              alt={product.title}
+              className="apx-lightbox-full-img"
+              onError={(e) => {
+                const fb = fallbacks[activeImgIdx] || product.fallbackImage;
+                if (fb && e.target.src !== fb) e.target.src = fb;
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -833,7 +1459,11 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
                   <article
                     key={product.id}
                     className="apx-slab-item-card"
-                    onClick={() => setSelectedProduct(product)}
+                    onClick={() =>
+                      onNavigate(
+                        `/product-view?id=${encodeURIComponent(product.id)}&from=${encodeURIComponent(pageKey)}`
+                      )
+                    }
                   >
                     <div className="apx-slab-img-wrap">
                       {badge && (
@@ -886,9 +1516,96 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
   );
 }
 
-// 3. /pre-fab Page (Displays Pre-Fab Slab inventory directly with clean thumbnails + pop-out details)
+// 3. /pre-fab Overview Page (Matches apexmarbleinc.com/pre-fab linking to Countertops & ShowerPanels)
 export function PreFabPage({ onNavigate }) {
-  return <MaterialCollectionPage pageKey="countertops" onNavigate={onNavigate} />;
+  const { preFabPage } = pagesData;
+
+  return (
+    <div className="apx-page-wrap">
+      <PageSlideshow slides={preFabPage.slides} altPrefix="Apex Marble Pre-Fab Slabs" />
+
+      <section className="apx-subpage-intro-section">
+        <div className="apx-container">
+          <div className="apx-subpage-intro-card">
+            <span className="apx-eyebrow">
+              <Layers size={13} />
+              <span>{preFabPage.eyebrow}</span>
+            </span>
+            <h1 className="apx-section-title">{preFabPage.title}</h1>
+            {preFabPage.paragraphs.map((p, idx) => (
+              <p key={idx} className="apx-subpage-lead">
+                {p}
+              </p>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="apx-materials-section">
+        <div className="apx-container">
+          <div className="apx-prefab-2col-grid">
+            {preFabPage.categories.map((cat) => (
+              <article
+                key={cat.id}
+                className="apx-material-card apx-clickable-card"
+                onClick={() => onNavigate(cat.href)}
+              >
+                <div className="apx-card-media">
+                  <img
+                    src={cat.image}
+                    alt={`${cat.title} ${cat.highlight}`}
+                    className="apx-card-img"
+                    loading="lazy"
+                    onError={(e) => {
+                      if (cat.fallbackImage && e.target.src !== cat.fallbackImage) {
+                        e.target.src = cat.fallbackImage;
+                      } else if (cat.localFallback && e.target.src !== cat.localFallback) {
+                        e.target.src = cat.localFallback;
+                      }
+                    }}
+                  />
+                  <div className="apx-card-hover-overlay">
+                    <span>Explore {cat.title} {cat.highlight}</span>
+                    <ArrowUpRight size={14} />
+                  </div>
+                </div>
+
+                <div className="apx-card-info">
+                  <div className="apx-card-heading-row">
+                    <h2 className="apx-card-title">
+                      {cat.title} <span className="apx-accent-word">{cat.highlight}</span>
+                    </h2>
+                    <span className="apx-card-status">In Stock</span>
+                  </div>
+
+                  {cat.paragraphs.map((para, pIdx) => (
+                    <p key={pIdx} className="apx-card-desc">
+                      {para}
+                    </p>
+                  ))}
+
+                  <div className="apx-card-action">
+                    <a
+                      href={cat.href}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onNavigate(cat.href);
+                      }}
+                      className="apx-card-link"
+                    >
+                      <span>View {cat.title} {cat.highlight}</span>
+                      <ArrowUpRight size={14} />
+                    </a>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
 }
 
 // 4. /showerpanels Page (Pulls live from Google Sheet rows where Material_Type === "Prefab Showerpanel")
@@ -1210,7 +1927,11 @@ export function TilesPage({ onNavigate }) {
 
   return (
     <div className="apx-page-wrap">
-      <PageSlideshow slides={tilesPage.heroImages} altPrefix="Apex Marble Tiles" />
+      <PageHeroVideo
+        videoSrc={tilesPage.heroVideo}
+        poster={tilesPage.heroImages?.[0]}
+        label="Apex Marble Tiles Showcase Video"
+      />
 
       <section className="apx-catalog-section">
         <div className="apx-container">
@@ -1471,6 +2192,8 @@ export function FlooringPage({ onNavigate }) {
   const [activeTab, setActiveTab] = useState('all');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
+  const featuredStageRef = useRef(null);
+  const touchStartXRef = useRef(0);
 
   const visibleItems = useMemo(() => {
     if (activeTab === 'all') return flooringPage.items;
@@ -1489,12 +2212,41 @@ export function FlooringPage({ onNavigate }) {
     return () => clearInterval(timer);
   }, [isPlaying, selectedIndex, visibleItems.length]);
 
-  const currentItem = visibleItems[selectedIndex] || visibleItems[0];
+  const safeIndex =
+    visibleItems.length > 0 ? Math.min(selectedIndex, visibleItems.length - 1) : 0;
+  const currentItem = visibleItems[safeIndex] || visibleItems[0];
 
   const getItemImg = (item) => {
     if (!item) return '';
     if (item.swatch) return buildWoodSwatchDataUri(item.swatch);
     return item.image;
+  };
+
+  const handleFlooringImgError = (e, item, idx = 0) => {
+    const imgEl = e.currentTarget;
+    if (
+      item?.fallbackImage &&
+      !imgEl.dataset.fallbackUsed &&
+      imgEl.src !== item.fallbackImage
+    ) {
+      imgEl.dataset.fallbackUsed = 'true';
+      imgEl.src = item.fallbackImage;
+      return;
+    }
+    if (!imgEl.dataset.slideFallbackUsed && flooringPage.slides?.length > 0) {
+      imgEl.dataset.slideFallbackUsed = 'true';
+      imgEl.src = flooringPage.slides[idx % flooringPage.slides.length];
+    }
+  };
+
+  const handleSelectPlank = (idx) => {
+    setSelectedIndex(idx);
+    if (featuredStageRef.current) {
+      featuredStageRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+    }
   };
 
   return (
@@ -1555,20 +2307,37 @@ export function FlooringPage({ onNavigate }) {
 
           {/* Inline Featured Showcase Viewer */}
           {currentItem && (
-            <div className="apx-flooring-stage">
-              <div className="apx-flooring-stage-media">
+            <div
+              id="featuredStage"
+              ref={featuredStageRef}
+              className="apx-flooring-stage"
+            >
+              <div
+                className="apx-flooring-stage-media"
+                onTouchStart={(e) => {
+                  touchStartXRef.current = e.changedTouches[0].screenX;
+                }}
+                onTouchEnd={(e) => {
+                  const diff = e.changedTouches[0].screenX - touchStartXRef.current;
+                  if (Math.abs(diff) > 40) {
+                    setSelectedIndex((prev) =>
+                      diff < 0
+                        ? (prev + 1) % visibleItems.length
+                        : (prev - 1 + visibleItems.length) % visibleItems.length
+                    );
+                  }
+                }}
+              >
+                <div
+                  key={`prog-${activeTab}-${safeIndex}-${isPlaying}`}
+                  className={`apx-flooring-progress ${isPlaying ? 'is-running' : ''}`}
+                />
                 <img
+                  key={`${activeTab}-${safeIndex}-${currentItem.title}`}
                   src={getItemImg(currentItem)}
                   alt={currentItem.fullTitle}
                   className="apx-flooring-stage-img"
-                  onError={(e) => {
-                    if (
-                      currentItem.fallbackImage &&
-                      e.target.src !== currentItem.fallbackImage
-                    ) {
-                      e.target.src = currentItem.fallbackImage;
-                    }
-                  }}
+                  onError={(e) => handleFlooringImgError(e, currentItem, safeIndex)}
                 />
                 <button
                   type="button"
@@ -1599,7 +2368,7 @@ export function FlooringPage({ onNavigate }) {
                   <span className="apx-card-status">{currentItem.badge}</span>
                   <div className="apx-flooring-stage-ctrls">
                     <span className="apx-flooring-counter">
-                      {selectedIndex + 1} / {visibleItems.length}
+                      {safeIndex + 1} / {visibleItems.length}
                     </span>
                     <button
                       type="button"
@@ -1648,34 +2417,37 @@ export function FlooringPage({ onNavigate }) {
 
           {/* 32-Item Thumbnail Grid */}
           <div className="apx-slab-catalog-grid">
-            {visibleItems.map((item, idx) => (
-              <article
-                key={`${item.title}-${idx}`}
-                className={`apx-slab-item-card ${
-                  idx === selectedIndex ? 'is-selected-plank' : ''
-                }`}
-                onClick={() => setSelectedIndex(idx)}
-              >
-                <div className="apx-slab-img-wrap">
-                  <span className="apx-slab-badge is-new">{item.badge}</span>
-                  <img
-                    src={getItemImg(item)}
-                    alt={item.fullTitle}
-                    className="apx-slab-img"
-                    loading="lazy"
-                    onError={(e) => {
-                      if (item.fallbackImage && e.target.src !== item.fallbackImage) {
-                        e.target.src = item.fallbackImage;
-                      }
-                    }}
-                  />
-                </div>
-                <div className="apx-slab-item-body">
-                  <span className="apx-sku-tag">{item.collection}</span>
-                  <h3 className="apx-slab-item-title">{item.title}</h3>
-                </div>
-              </article>
-            ))}
+            {visibleItems.map((item, idx) => {
+              const isSelected = idx === safeIndex;
+              return (
+                <article
+                  key={`${item.title}-${idx}`}
+                  className={`apx-slab-item-card apx-flooring-card ${
+                    isSelected ? 'is-selected-plank' : ''
+                  }`}
+                  aria-current={isSelected ? 'true' : undefined}
+                  onClick={() => handleSelectPlank(idx)}
+                >
+                  <div className="apx-slab-img-wrap">
+                    <span className="apx-slab-badge is-new">{item.badge}</span>
+                    {isSelected && (
+                      <span className="apx-flooring-viewing-pill">Viewing</span>
+                    )}
+                    <img
+                      src={getItemImg(item)}
+                      alt={item.fullTitle}
+                      className="apx-slab-img"
+                      loading="lazy"
+                      onError={(e) => handleFlooringImgError(e, item, idx)}
+                    />
+                  </div>
+                  <div className="apx-slab-item-body">
+                    <span className="apx-sku-tag">{item.collection}</span>
+                    <h3 className="apx-slab-item-title">{item.title}</h3>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -1735,6 +2507,12 @@ export function GalleryPage({ onNavigate }) {
 
   return (
     <div className="apx-page-wrap">
+      <PageHeroVideo
+        videoSrc={galleryPage.heroVideo}
+        poster={galleryPage.images?.[0]}
+        label="Apex Marble Gallery Showcase Video"
+      />
+
       <section className="apx-page-banner">
         <div className="apx-container apx-banner-split">
           <div>
@@ -2417,7 +3195,9 @@ export function StorePage({ onNavigate }) {
               <article
                 key={item.id}
                 className="apx-slab-item-card"
-                onClick={() => setSelectedProduct(item)}
+                onClick={() =>
+                  onNavigate(`/product-view?id=${encodeURIComponent(item.id)}`)
+                }
               >
                 <div className="apx-slab-img-wrap">
                   {item.discount && (

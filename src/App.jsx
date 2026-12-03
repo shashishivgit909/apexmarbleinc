@@ -10,6 +10,7 @@ import WhatsAppWidget from './components/WhatsAppWidget';
 import {
   SlabsOverviewPage,
   MaterialCollectionPage,
+  ProductViewPage,
   PreFabPage,
   ShowerPanelsPage,
   TilesPage,
@@ -18,8 +19,7 @@ import {
   GalleryPage,
   AboutPage,
   FaqPage,
-  ContactPage,
-  StorePage
+  ContactPage
 } from './components/PageViews';
 
 function normalizePath(rawPath) {
@@ -27,6 +27,15 @@ function normalizePath(rawPath) {
   const cleaned = rawPath.replace(/\/+$/, '').toLowerCase();
   if (cleaned === '/promotional-slab') return '/promotional-slabs';
   return cleaned || '/';
+}
+
+function parseHref(rawHref) {
+  if (!rawHref) return { pathname: '/', search: '' };
+  const [rawPath, rawSearch = ''] = String(rawHref).split('?');
+  return {
+    pathname: normalizePath(rawPath),
+    search: rawSearch ? `?${rawSearch}` : ''
+  };
 }
 
 const MATERIAL_COLLECTION_ROUTES = new Set([
@@ -42,13 +51,18 @@ const MATERIAL_COLLECTION_ROUTES = new Set([
 ]);
 
 export default function App() {
-  const [currentRoute, setCurrentRoute] = useState(() =>
-    normalizePath(window.location.pathname)
-  );
+  const [locationState, setLocationState] = useState(() => ({
+    pathname: normalizePath(window.location.pathname),
+    search: window.location.search || ''
+  }));
+  const currentRoute = locationState.pathname;
 
   useEffect(() => {
     const handlePopState = () => {
-      setCurrentRoute(normalizePath(window.location.pathname));
+      setLocationState({
+        pathname: normalizePath(window.location.pathname),
+        search: window.location.search || ''
+      });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     window.addEventListener('popstate', handlePopState);
@@ -57,11 +71,12 @@ export default function App() {
 
   const handleNavigate = (href) => {
     if (!href) return;
-    const nextRoute = normalizePath(href);
-    if (window.location.pathname !== nextRoute) {
-      window.history.pushState({}, '', nextRoute);
+    const { pathname, search } = parseHref(href);
+    const fullUrl = `${pathname}${search}`;
+    if (`${window.location.pathname}${window.location.search}` !== fullUrl) {
+      window.history.pushState({}, '', fullUrl);
     }
-    setCurrentRoute(nextRoute);
+    setLocationState({ pathname, search });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -84,6 +99,15 @@ export default function App() {
           {/* Section 5: Authorized Global Surface Partners Marquee */}
           <BrandPartners />
         </>
+      );
+    }
+
+    if (currentRoute === '/product-view') {
+      return (
+        <ProductViewPage
+          search={locationState.search}
+          onNavigate={handleNavigate}
+        />
       );
     }
 
@@ -118,10 +142,6 @@ export default function App() {
 
     if (currentRoute === '/gallery') {
       return <GalleryPage onNavigate={handleNavigate} />;
-    }
-
-    if (currentRoute === '/store') {
-      return <StorePage onNavigate={handleNavigate} />;
     }
 
     if (currentRoute === '/about') {
