@@ -2070,7 +2070,7 @@ ul, ol {
 }
 
 .apx-subpage-stage {
-  block-size: clamp(22rem, 56dvh, 36rem);
+  block-size: clamp(30rem, 74dvh, 46rem);
 }
 
 .apx-subpage-intro-section {
