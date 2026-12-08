@@ -1336,27 +1336,6 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
         </div>
       </section>
 
-      {/* Promotional Style Highlights (if promotional-slabs) */}
-      {config.styleHighlights && (
-        <section className="apx-promo-styles-section">
-          <div className="apx-container">
-            <div className="apx-promo-styles-grid">
-              {config.styleHighlights.map((st, idx) => (
-                <div key={idx} className="apx-promo-style-card">
-                  <div className="apx-promo-style-img-wrap">
-                    <img src={st.image} alt={st.style} loading="lazy" />
-                  </div>
-                  <div className="apx-promo-style-info">
-                    <h3>{st.style}</h3>
-                    <p>{st.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
       {/* Interactive Inventory Explorer */}
       <section className="apx-catalog-section">
         <div className="apx-container">

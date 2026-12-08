@@ -1,13 +1,32 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { MessageCircle, Phone, FileText, X } from 'lucide-react';
 import { websiteData } from '../data/websiteData';
 
 export default function WhatsAppWidget({ onNavigate }) {
   const [isOpen, setIsOpen] = useState(false);
+  const wrapRef = useRef(null);
   const { company } = websiteData;
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleOutside = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [isOpen]);
+
   return (
-    <div className="apx-concierge-wrap">
+    <div className="apx-concierge-wrap" ref={wrapRef}>
       {isOpen && (
         <div className="apx-concierge-card" role="dialog" aria-label="Apex Marble Showroom Concierge">
           <div className="apx-concierge-top">

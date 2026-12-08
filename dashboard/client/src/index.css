@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ==========================================================================
+   APEX MARBLE INC — ADMIN DASHBOARD DESIGN SYSTEM
+   Faithfully inherits the Architectural Walnut Brown & Warm Cashmere palette
+   from the Apex Marble Inc website (strictly R > G > B warm stone palette).
+   Company logo preserved 100% untouched in color and proportions.
+   ========================================================================== */
+
+:root {
+  --apx-white: #FAF6F0;
+  --apx-stone-50: #EFE5DA;
+  --apx-stone-100: #E4D5C5;
+  --apx-stone-200: #D5C2AE;
+  --apx-stone-300: #BDA68E;
+  --apx-stone-400: #9E846B;
+  --apx-charcoal-900: #1E130C;
+  --apx-charcoal-800: #2E1F14;
+  --apx-bronze: #3D2614;
+  --apx-bronze-dark: #26160A;
+}
+
+@layer base {
+  body {
+    background-color: var(--apx-white);
+    color: #3B291C;
+    font-family: Inter, Arimo, -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: 'Playfair Display', Georgia, serif;
+    color: var(--apx-charcoal-900);
+  }
+}
+
+/* Preserve Apex Marble company logo untouched */
+.apx-brand-logo {
+  filter: none !important;
+  object-fit: contain;
+}
+
+/* Native HTML <dialog> backdrop & surface polish */
+dialog.apx-dialog {
+  padding: 0;
+  border: 1px solid #BDA68E;
+  border-radius: 10px;
+  background-color: #FAF6F0;
+  color: #3B291C;
+  box-shadow: 0 24px 60px rgba(30, 19, 12, 0.28);
+  max-height: 92dvh;
+  overflow: visible;
+}
+
+dialog.apx-dialog::backdrop {
+  background-color: rgba(30, 19, 12, 0.56);
+  backdrop-filter: blur(4px);
+}
+
+/* Subtle warm stone scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #EFE5DA;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #BDA68E;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9E846B;
+}

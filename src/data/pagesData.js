@@ -360,28 +360,6 @@ export const pagesData = {
         { label: "Included Materials", value: "Marble • Quartzite • Granite • Quartz • Dekton" },
         { label: "Available Colors", value: "White • Beige • Brown • Grey • Black • Gold • Multi-Color" }
       ],
-      styleHighlights: [
-        {
-          style: "Classic",
-          desc: "Timeless elegance with soft, natural stone beauty",
-          image: "https://images.unsplash.com/photo-1696424137853-7084343b76b4?auto=format&fit=crop&w=1000&q=80"
-        },
-        {
-          style: "Modern",
-          desc: "Bold veining and sleek design for contemporary spaces.",
-          image: "https://images.unsplash.com/photo-1701983111633-ad5225bdc45b?auto=format&fit=crop&w=1000&q=80"
-        },
-        {
-          style: "Rustic",
-          desc: "Raw textures and natural character for dramatic interiors",
-          image: "https://images.unsplash.com/photo-1673607514063-fc7a6ad93307?auto=format&fit=crop&w=1000&q=80"
-        },
-        {
-          style: "Luxury",
-          desc: "Premium dark stone crafted for high-end statement designs",
-          image: "https://images.unsplash.com/photo-1694382224141-8368bf043717?auto=format&fit=crop&w=1000&q=80"
-        }
-      ],
       newArrivals: [],
       comingSoon: []
     },

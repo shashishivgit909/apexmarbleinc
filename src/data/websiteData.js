@@ -348,7 +348,7 @@ export const websiteData = {
         name: "YouTube",
         stars: null,
         ratingDisplay: "Videos & Tours",
-        href: "https://www.youtube.com/@ApexMarbleInc",
+        href: "https://youtube.com/@apexmarbleinc?si=JUVaqq-90tV1TG8x",
         platform: "youtube",
         actionText: "YouTube"
       }

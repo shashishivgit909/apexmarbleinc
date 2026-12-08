@@ -73,14 +73,20 @@ export default function Header({ currentRoute = '/', onNavigate }) {
         setMobileExpandedId(null);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('pointerdown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
       if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setMobileExpandedId(null);
+    setSideMenuOpen(false);
+  }, [currentRoute]);
 
   const isNavItemActive = (item) => {
     if (item.href === currentRoute) return true;
@@ -269,7 +275,7 @@ export default function Header({ currentRoute = '/', onNavigate }) {
             aria-label={mobileMenuOpen ? 'Close Navigation Menu' : 'Open Navigation Menu'}
             aria-expanded={mobileMenuOpen}
           >
-            {mobileMenuOpen ? <X size={24} strokeWidth={1.8} /> : <Menu size={24} strokeWidth={1.8} />}
+            {mobileMenuOpen ? <X size={22} strokeWidth={1.8} /> : <Menu size={22} strokeWidth={1.8} />}
           </button>
         </div>
       </div>

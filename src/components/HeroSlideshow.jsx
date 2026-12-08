@@ -42,7 +42,7 @@ export default function HeroSlideshow() {
         {heroSlides.map((slide, idx) => (
           <div
             key={slide.id}
-            className={`apx-hero-slide ${idx === currentIndex ? 'is-active' : ''}`}
+            className={`apx-hero-slide ${idx === 0 ? 'is-banner-slide' : ''} ${idx === currentIndex ? 'is-active' : ''}`}
             aria-hidden={idx !== currentIndex}
           >
             <img
