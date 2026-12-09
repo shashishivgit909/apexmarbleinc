@@ -68,6 +68,30 @@ function buildWoodSwatchDataUri(colorsCsv) {
   return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
 }
 
+// Pair each slab dimension with its corresponding square footage (1-to-1 line by line)
+function buildDimensionRows(dimensions, area) {
+  const dims = (dimensions || '')
+    .split(/[,;\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const areas = (area || '')
+    .split(/[,;\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const count = Math.max(dims.length, areas.length);
+  const rows = [];
+  for (let i = 0; i < count; i += 1) {
+    const dim = dims[i] || '';
+    let sqft = areas[i] || '';
+    if (sqft && !/sq\.?\s*ft/i.test(sqft)) {
+      sqft = `${sqft} sq. ft.`;
+    }
+    rows.push({ dim, sqft });
+  }
+  return rows;
+}
+
 // Reusable automatic page hero slideshow (same behavior & style as home hero)
 function PageSlideshow({ slides, altPrefix = 'Apex Marble Showroom' }) {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -294,28 +318,28 @@ function ProductDetailModal({ product, onClose, onNavigate }) {
                   </div>
                 ) : null;
               })()}
-              {product.dimensions && (
-                <div className="apx-spec-pill apx-spec-pill-dimensions">
-                  <span className="apx-spec-lbl">Dimensions</span>
-                  <strong className="apx-spec-val apx-spec-val-dimensions">
-                    {product.dimensions
-                      .split(/[,;\n]+/)
-                      .map((dim) => dim.trim())
-                      .filter(Boolean)
-                      .map((dim, idx) => (
-                        <span key={idx} className="apx-dimension-line">
-                          {dim}
-                        </span>
+              {(() => {
+                const modalDimRows = buildDimensionRows(product.dimensions, product.area);
+                if (modalDimRows.length === 0) return null;
+                return (
+                  <div className="apx-spec-pill apx-spec-pill-dimensions">
+                    <span className="apx-spec-lbl">Dimensions &amp; Area (Sq. Ft.)</span>
+                    <div className="apx-spec-val apx-spec-val-dimensions">
+                      {modalDimRows.map((row, idx) => (
+                        <div key={idx} className="apx-dimension-line">
+                          {row.dim && <strong className="apx-dimension-size">{row.dim}</strong>}
+                          {row.dim && row.sqft && (
+                            <span className="apx-dimension-sep" aria-hidden="true">
+                              —
+                            </span>
+                          )}
+                          {row.sqft && <span className="apx-dimension-sqft">{row.sqft}</span>}
+                        </div>
                       ))}
-                  </strong>
-                </div>
-              )}
-              {product.area && (
-                <div className="apx-spec-pill">
-                  <span className="apx-spec-lbl">Area (Sq. Ft.)</span>
-                  <strong className="apx-spec-val">{product.area} sq. ft.</strong>
-                </div>
-              )}
+                    </div>
+                  </div>
+                );
+              })()}
               {product.thickness && (
                 <div className="apx-spec-pill">
                   <span className="apx-spec-lbl">Thickness</span>
@@ -609,12 +633,7 @@ export function ProductViewPage({ search = '', onNavigate }) {
   const showDiscount = !isQuartzite && product.discount && product.discount !== '0%';
   const hasPricing = Boolean(showDiscount || product.msrp || product.promoPrice || product.inventory);
 
-  const dimensionLines = product.dimensions
-    ? product.dimensions
-        .split(/[,;\n]+/)
-        .map((dim) => dim.trim())
-        .filter(Boolean)
-    : [];
+  const dimensionRows = buildDimensionRows(product.dimensions, product.area);
 
   const applicationTags = product.applications
     ? product.applications
@@ -772,12 +791,18 @@ export function ProductViewPage({ search = '', onNavigate }) {
           {/* 4. Quick Info Bar: Size / Finish */}
           <div className="apx-pd-quick-info-bar">
             <div className="apx-pd-quick-group">
-              <span className="apx-pd-quick-label">Size</span>
+              <span className="apx-pd-quick-label">Size &amp; Sq. Ft.</span>
               <div className="apx-pd-size-chips">
-                {dimensionLines.length > 0 ? (
-                  dimensionLines.map((dim, idx) => (
+                {dimensionRows.length > 0 ? (
+                  dimensionRows.map((row, idx) => (
                     <span key={idx} className="apx-pd-size-chip">
-                      {dim}
+                      {row.dim && <span>{row.dim}</span>}
+                      {row.dim && row.sqft && (
+                        <span className="apx-pd-size-chip-sep" aria-hidden="true">
+                          —
+                        </span>
+                      )}
+                      {row.sqft && <span className="apx-pd-size-chip-sqft">{row.sqft}</span>}
                     </span>
                   ))
                 ) : (
@@ -812,22 +837,22 @@ export function ProductViewPage({ search = '', onNavigate }) {
                     <strong className="apx-pd-spec-val">{rawBatch}</strong>
                   </div>
                 )}
-                {dimensionLines.length > 0 && (
+                {dimensionRows.length > 0 && (
                   <div className="apx-pd-spec-box apx-pd-spec-box-dimensions">
-                    <span className="apx-pd-spec-label">Dimensions</span>
-                    <strong className="apx-pd-spec-val apx-spec-val-dimensions">
-                      {dimensionLines.map((dim, idx) => (
-                        <span key={idx} className="apx-dimension-line">
-                          {dim}
-                        </span>
+                    <span className="apx-pd-spec-label">Dimensions &amp; Area (Sq. Ft.)</span>
+                    <div className="apx-pd-spec-val apx-spec-val-dimensions">
+                      {dimensionRows.map((row, idx) => (
+                        <div key={idx} className="apx-dimension-line">
+                          {row.dim && <strong className="apx-dimension-size">{row.dim}</strong>}
+                          {row.dim && row.sqft && (
+                            <span className="apx-dimension-sep" aria-hidden="true">
+                              —
+                            </span>
+                          )}
+                          {row.sqft && <span className="apx-dimension-sqft">{row.sqft}</span>}
+                        </div>
                       ))}
-                    </strong>
-                  </div>
-                )}
-                {product.area && (
-                  <div className="apx-pd-spec-box">
-                    <span className="apx-pd-spec-label">Area (Sq. Ft.)</span>
-                    <strong className="apx-pd-spec-val">{product.area} sq. ft.</strong>
+                    </div>
                   </div>
                 )}
                 {product.thickness && (
