@@ -85,7 +85,7 @@ function buildDimensionRows(dimensions, area) {
     const dim = dims[i] || '';
     let sqft = areas[i] || '';
     if (sqft && !/sq\.?\s*ft/i.test(sqft)) {
-      sqft = `${sqft} sq. ft.`;
+      sqft = `${sqft} sq.ft.`;
     }
     rows.push({ dim, sqft });
   }
@@ -327,13 +327,12 @@ function ProductDetailModal({ product, onClose, onNavigate }) {
                     <div className="apx-spec-val apx-spec-val-dimensions">
                       {modalDimRows.map((row, idx) => (
                         <div key={idx} className="apx-dimension-line">
-                          {row.dim && <strong className="apx-dimension-size">{row.dim}</strong>}
-                          {row.dim && row.sqft && (
-                            <span className="apx-dimension-sep" aria-hidden="true">
-                              —
-                            </span>
+                          <span className="apx-dimension-size">{row.dim || row.sqft}</span>
+                          {row.dim && row.sqft ? (
+                            <span className="apx-dimension-sqft">({row.sqft})</span>
+                          ) : (
+                            <span className="apx-dimension-sqft" aria-hidden="true" />
                           )}
-                          {row.sqft && <span className="apx-dimension-sqft">{row.sqft}</span>}
                         </div>
                       ))}
                     </div>
@@ -634,6 +633,7 @@ export function ProductViewPage({ search = '', onNavigate }) {
   const hasPricing = Boolean(showDiscount || product.msrp || product.promoPrice || product.inventory);
 
   const dimensionRows = buildDimensionRows(product.dimensions, product.area);
+  const quickSizes = dimensionRows.map((row) => row.dim).filter(Boolean);
 
   const applicationTags = product.applications
     ? product.applications
@@ -791,24 +791,12 @@ export function ProductViewPage({ search = '', onNavigate }) {
           {/* 4. Quick Info Bar: Size / Finish */}
           <div className="apx-pd-quick-info-bar">
             <div className="apx-pd-quick-group">
-              <span className="apx-pd-quick-label">Size &amp; Sq. Ft.</span>
-              <div className="apx-pd-size-chips">
-                {dimensionRows.length > 0 ? (
-                  dimensionRows.map((row, idx) => (
-                    <span key={idx} className="apx-pd-size-chip">
-                      {row.dim && <span>{row.dim}</span>}
-                      {row.dim && row.sqft && (
-                        <span className="apx-pd-size-chip-sep" aria-hidden="true">
-                          —
-                        </span>
-                      )}
-                      {row.sqft && <span className="apx-pd-size-chip-sqft">{row.sqft}</span>}
-                    </span>
-                  ))
-                ) : (
-                  <span className="apx-pd-size-chip">N/A</span>
-                )}
-              </div>
+              <span className="apx-pd-quick-label">
+                {quickSizes.length > 1 ? 'Sizes' : 'Size'}
+              </span>
+              <span className="apx-pd-size-val">
+                {quickSizes.length > 0 ? quickSizes.join(', ') : 'N/A'}
+              </span>
             </div>
             <span className="apx-pd-quick-divider" aria-hidden="true" />
             <div className="apx-pd-quick-group">
@@ -843,13 +831,12 @@ export function ProductViewPage({ search = '', onNavigate }) {
                     <div className="apx-pd-spec-val apx-spec-val-dimensions">
                       {dimensionRows.map((row, idx) => (
                         <div key={idx} className="apx-dimension-line">
-                          {row.dim && <strong className="apx-dimension-size">{row.dim}</strong>}
-                          {row.dim && row.sqft && (
-                            <span className="apx-dimension-sep" aria-hidden="true">
-                              —
-                            </span>
+                          <span className="apx-dimension-size">{row.dim || row.sqft}</span>
+                          {row.dim && row.sqft ? (
+                            <span className="apx-dimension-sqft">({row.sqft})</span>
+                          ) : (
+                            <span className="apx-dimension-sqft" aria-hidden="true" />
                           )}
-                          {row.sqft && <span className="apx-dimension-sqft">{row.sqft}</span>}
                         </div>
                       ))}
                     </div>

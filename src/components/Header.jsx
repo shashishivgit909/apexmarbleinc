@@ -147,7 +147,7 @@ export default function Header({ currentRoute = '/', onNavigate }) {
               }}
             />
             <div className="apx-brand-text">
-              <span className="apx-brand-title">APEX MARBLE</span>
+              <span className="apx-brand-title">Apex Marble</span>
               <span className="apx-brand-subtitle">Natural Stone Showroom</span>
             </div>
           </a>

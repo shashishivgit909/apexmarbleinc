@@ -184,7 +184,7 @@ export default function Footer({ onNavigate }) {
                 }}
               />
               <div className="apx-footer-brand-text">
-                <span className="apx-footer-title">APEX MARBLE INC</span>
+                <span className="apx-footer-title">Apex Marble</span>
                 <span className="apx-footer-sub">{company.yearsExperience}</span>
               </div>
             </a>
