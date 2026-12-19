@@ -1,6 +1,6 @@
 // Backend API Base URL — swap the commented line when deploying:
-export const API_BASE_URL = 'http://localhost:5050';
-// export const API_BASE_URL = 'https://your-deployed-backend.com';
+// export const API_BASE_URL = 'http://localhost:5050';
+export const API_BASE_URL = 'https://apex-marbel-dashboard.onrender.com';
 
 export function buildApiUrl(endpoint = '') {
   if (!endpoint) return API_BASE_URL;
