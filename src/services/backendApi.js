@@ -68,7 +68,8 @@ export async function fetchSiteConfig(force = false) {
           Array.isArray(data.heroSlides) && data.heroSlides.length > 0
             ? data.heroSlides
             : websiteData.heroSlides,
-        heroVideo: data.heroVideo || ''
+        heroVideo: data.heroVideo || '',
+        heroDisplayMode: data.heroDisplayMode || ''
       };
       return cachedSiteConfig;
     })

@@ -97,10 +97,16 @@ function buildDimensionRows(dimensions, area) {
   return rows;
 }
 
-// Reusable automatic page hero slideshow (supports both string URLs and backend slide objects)
-function PageSlideshow({ slides, altPrefix = 'Apex Marble Showroom' }) {
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const normalizedSlides = useMemo(
+// Unified Page Hero Media (supports 'slider' | 'video' | 'mixed' display modes)
+function PageHeroMedia({
+  slides = [],
+  heroVideo = '',
+  heroDisplayMode = '',
+  poster = '',
+  altPrefix = 'Apex Marble Showroom',
+  videoLabel = 'Apex Marble Showcase Video'
+}) {
+  const normalizedImages = useMemo(
     () =>
       (slides || [])
         .map((s, idx) =>
@@ -108,49 +114,155 @@ function PageSlideshow({ slides, altPrefix = 'Apex Marble Showroom' }) {
             ? { url: s, alt: `${altPrefix} Slide ${idx + 1}` }
             : { url: s?.url || '', alt: s?.alt || s?.title || `${altPrefix} Slide ${idx + 1}` }
         )
-        .filter((s) => Boolean(s.url)),
+        .filter((s) => Boolean(s.url))
+        .map((s, idx) => ({
+          id: `${s.url}-${idx}`,
+          type: 'image',
+          url: resolveMediaUrl(s.url),
+          alt: s.alt
+        })),
     [slides, altPrefix]
   );
-  const total = normalizedSlides.length;
+
+  const hasVideo = Boolean(heroVideo);
+  const hasSlides = normalizedImages.length > 0;
+  const resolvedMode =
+    heroDisplayMode === 'slider' && hasSlides
+      ? 'slider'
+      : heroDisplayMode === 'video' && hasVideo
+        ? 'video'
+        : heroDisplayMode === 'mixed' && hasVideo && hasSlides
+          ? 'mixed'
+          : hasVideo && hasSlides
+            ? 'mixed'
+            : hasVideo
+              ? 'video'
+              : 'slider';
+
+  const mediaItems = useMemo(() => {
+    const resolvedPoster = poster
+      ? resolveMediaUrl(poster)
+      : normalizedImages[0]?.url || undefined;
+    const videoSlide = hasVideo
+      ? {
+          id: 'page-hero-video',
+          type: 'video',
+          url: resolveMediaUrl(heroVideo),
+          poster: resolvedPoster,
+          alt: videoLabel
+        }
+      : null;
+
+    if (resolvedMode === 'video' && videoSlide) return [videoSlide];
+    if (resolvedMode === 'mixed' && videoSlide) return [videoSlide, ...normalizedImages];
+    return normalizedImages;
+  }, [resolvedMode, hasVideo, heroVideo, poster, videoLabel, normalizedImages]);
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const videoRef = useRef(null);
+
+  const total = mediaItems.length;
+  const activeItem = mediaItems[currentIndex] || mediaItems[0];
 
   useEffect(() => {
     setCurrentIndex(0);
-  }, [total]);
+  }, [total, resolvedMode]);
 
   useEffect(() => {
-    if (total <= 1) return undefined;
+    if (total <= 1 || activeItem?.type === 'video') return undefined;
     const timer = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % total);
     }, 3800);
     return () => clearInterval(timer);
-  }, [currentIndex, total]);
+  }, [currentIndex, total, activeItem?.type]);
+
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (activeItem?.type === 'video') {
+      vid.muted = true;
+      if (!isPaused) {
+        vid.currentTime = 0;
+        const p = vid.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } else {
+      vid.pause();
+    }
+  }, [activeItem?.type, activeItem?.url, isPaused]);
 
   if (total === 0) return null;
+
+  const togglePlayback = () => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (vid.paused) {
+      vid.play().catch(() => {});
+      setIsPaused(false);
+    } else {
+      vid.pause();
+      setIsPaused(true);
+    }
+  };
 
   return (
     <section className="apx-hero-section apx-subpage-hero">
       <div className="apx-hero-stage apx-subpage-stage">
-        {normalizedSlides.map((slide, idx) => (
-          <div
-            key={`${slide.url}-${idx}`}
-            className={`apx-hero-slide ${idx === currentIndex ? 'is-active' : ''}`}
-            aria-hidden={idx !== currentIndex}
+        {mediaItems.map((item, idx) => {
+          const isActive = idx === currentIndex;
+          return (
+            <div
+              key={item.id}
+              className={`apx-hero-slide ${isActive ? 'is-active' : ''}`}
+              aria-hidden={!isActive}
+            >
+              {item.type === 'video' ? (
+                <video
+                  ref={videoRef}
+                  className="apx-hero-img apx-hero-video"
+                  src={item.url}
+                  poster={item.poster}
+                  autoPlay
+                  muted
+                  loop={total === 1}
+                  playsInline
+                  preload="auto"
+                  aria-label={item.alt}
+                  onEnded={() => {
+                    if (total > 1) setCurrentIndex((prev) => (prev + 1) % total);
+                  }}
+                />
+              ) : (
+                <img
+                  src={item.url}
+                  alt={item.alt}
+                  className="apx-hero-img"
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  onError={(e) => {
+                    if (!e.target.dataset.fallbackUsed) {
+                      e.target.dataset.fallbackUsed = 'true';
+                      e.target.src = `/images/slide-${(idx % 11) + 1}.${idx % 2 === 0 ? 'png' : 'jpg'}`;
+                    }
+                  }}
+                />
+              )}
+              <div className="apx-hero-scrim" />
+            </div>
+          );
+        })}
+
+        {activeItem?.type === 'video' && (
+          <button
+            type="button"
+            className="apx-hero-video-toggle"
+            onClick={togglePlayback}
+            aria-label={isPaused ? 'Play Video' : 'Pause Video'}
           >
-            <img
-              src={resolveMediaUrl(slide.url)}
-              alt={slide.alt}
-              className="apx-hero-img"
-              loading={idx === 0 ? 'eager' : 'lazy'}
-              onError={(e) => {
-                if (!e.target.dataset.fallbackUsed) {
-                  e.target.dataset.fallbackUsed = 'true';
-                  e.target.src = `/images/slide-${(idx % 11) + 1}.${idx % 2 === 0 ? 'png' : 'jpg'}`;
-                }
-              }}
-            />
-            <div className="apx-hero-scrim" />
-          </div>
-        ))}
+            {isPaused ? <Play size={16} /> : <Pause size={16} />}
+            <span>{isPaused ? 'Play' : 'Pause'}</span>
+          </button>
+        )}
 
         {total > 1 && (
           <div className="apx-container apx-hero-content-wrap">
@@ -172,69 +284,6 @@ function PageSlideshow({ slides, altPrefix = 'Apex Marble Showroom' }) {
             </button>
           </div>
         )}
-      </div>
-    </section>
-  );
-}
-
-// Reusable architectural hero video banner (for Tiles, Gallery, or any page with an uploaded video)
-function PageHeroVideo({ videoSrc, poster, label = 'Apex Marble Showcase Video' }) {
-  const videoRef = useRef(null);
-  const [isPaused, setIsPaused] = useState(false);
-  const resolvedSrc = resolveMediaUrl(videoSrc);
-  const resolvedPoster = poster ? resolveMediaUrl(poster) : undefined;
-
-  useEffect(() => {
-    const vid = videoRef.current;
-    if (!vid || !resolvedSrc) return;
-    vid.muted = true;
-    vid.load();
-    const playPromise = vid.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => {});
-    }
-  }, [resolvedSrc]);
-
-  if (!resolvedSrc) return null;
-
-  const togglePlayback = () => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    if (vid.paused) {
-      vid.play().catch(() => {});
-      setIsPaused(false);
-    } else {
-      vid.pause();
-      setIsPaused(true);
-    }
-  };
-
-  return (
-    <section className="apx-hero-section apx-subpage-hero">
-      <div className="apx-hero-stage apx-subpage-stage">
-        <video
-          key={resolvedSrc}
-          ref={videoRef}
-          className="apx-hero-img apx-hero-video"
-          src={resolvedSrc}
-          poster={resolvedPoster}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="auto"
-          aria-label={label}
-        />
-        <div className="apx-hero-scrim" />
-        <button
-          type="button"
-          className="apx-hero-video-toggle"
-          onClick={togglePlayback}
-          aria-label={isPaused ? 'Play Video' : 'Pause Video'}
-        >
-          {isPaused ? <Play size={16} /> : <Pause size={16} />}
-          <span>{isPaused ? 'Play' : 'Pause'}</span>
-        </button>
       </div>
     </section>
   );
@@ -1074,17 +1123,20 @@ export function SlabsOverviewPage({ onNavigate }) {
       subtitle: p.subtitle || pagesData.slabsOverview.subtitle,
       slides: p.slides || [],
       heroVideo: p.heroVideo || '',
+      heroDisplayMode: p.heroDisplayMode || '',
       categories: p.data?.categories?.length ? p.data.categories : pagesData.slabsOverview.categories
     };
   }, [apiData]);
 
   return (
     <div className="apx-page-wrap">
-      {slabsOverview.heroVideo ? (
-        <PageHeroVideo videoSrc={slabsOverview.heroVideo} label="Apex Marble Slabs Showcase" />
-      ) : slabsOverview.slides?.length > 0 ? (
-        <PageSlideshow slides={slabsOverview.slides} altPrefix="Apex Marble Slabs" />
-      ) : null}
+      <PageHeroMedia
+        slides={slabsOverview.slides}
+        heroVideo={slabsOverview.heroVideo}
+        heroDisplayMode={slabsOverview.heroDisplayMode}
+        altPrefix="Apex Marble Slabs"
+        videoLabel="Apex Marble Slabs Showcase"
+      />
       <section className="apx-page-banner">
         <div className="apx-container">
           <span className="apx-eyebrow">
@@ -1175,6 +1227,7 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
       exploreHeading: p.exploreHeading || fallbackConfig?.exploreHeading || '',
       slides: Array.isArray(p.slides) && p.slides.length > 0 ? p.slides : fallbackConfig?.slides || [],
       heroVideo: p.heroVideo || '',
+      heroDisplayMode: p.heroDisplayMode || '',
       paragraphs: Array.isArray(p.paragraphs) && p.paragraphs.length > 0 ? p.paragraphs : fallbackConfig?.paragraphs || [],
       metaLines: Array.isArray(p.metaLines) && p.metaLines.length > 0 ? p.metaLines : fallbackConfig?.metaLines || [],
       showBrandFilter: p.showBrandFilter ?? fallbackConfig?.showBrandFilter,
@@ -1373,12 +1426,14 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
 
   return (
     <div className="apx-page-wrap">
-      {/* Page Hero Video or Slideshow (Managed via Dashboard & Backend API) */}
-      {config.heroVideo ? (
-        <PageHeroVideo videoSrc={config.heroVideo} label={`${config.title} Showcase Video`} />
-      ) : (
-        <PageSlideshow slides={config.slides} altPrefix={config.title} />
-      )}
+      {/* Page Hero Media (supports Image Slider, Video Banner, or Mixed Video + Slider) */}
+      <PageHeroMedia
+        slides={config.slides}
+        heroVideo={config.heroVideo}
+        heroDisplayMode={config.heroDisplayMode}
+        altPrefix={config.title}
+        videoLabel={`${config.title} Showcase Video`}
+      />
 
       {/* Editorial Stone Specification Intro Card */}
       <section className="apx-subpage-intro-section">
@@ -1620,6 +1675,7 @@ export function PreFabPage({ onNavigate }) {
       title: p.title || pagesData.preFabPage.title,
       slides: p.slides?.length ? p.slides : pagesData.preFabPage.slides,
       heroVideo: p.heroVideo || '',
+      heroDisplayMode: p.heroDisplayMode || '',
       paragraphs: p.paragraphs?.length ? p.paragraphs : pagesData.preFabPage.paragraphs,
       categories: p.data?.categories?.length ? p.data.categories : pagesData.preFabPage.categories
     };
@@ -1627,11 +1683,13 @@ export function PreFabPage({ onNavigate }) {
 
   return (
     <div className="apx-page-wrap">
-      {preFabPage.heroVideo ? (
-        <PageHeroVideo videoSrc={preFabPage.heroVideo} label="Apex Marble Pre-Fab Slabs Video" />
-      ) : (
-        <PageSlideshow slides={preFabPage.slides} altPrefix="Apex Marble Pre-Fab Slabs" />
-      )}
+      <PageHeroMedia
+        slides={preFabPage.slides}
+        heroVideo={preFabPage.heroVideo}
+        heroDisplayMode={preFabPage.heroDisplayMode}
+        altPrefix="Apex Marble Pre-Fab Slabs"
+        videoLabel="Apex Marble Pre-Fab Slabs Video"
+      />
 
       <section className="apx-subpage-intro-section">
         <div className="apx-container">
@@ -1732,6 +1790,7 @@ export function ShowerPanelsPage({ onNavigate }) {
       specsSummary: p.data?.specsSummary || pagesData.showerPanelsPage.specsSummary,
       slides: p.slides?.length ? p.slides : pagesData.showerPanelsPage.slides,
       heroVideo: p.heroVideo || '',
+      heroDisplayMode: p.heroDisplayMode || '',
       paragraphs: p.paragraphs?.length ? p.paragraphs : pagesData.showerPanelsPage.paragraphs
     };
   }, [apiData]);
@@ -1775,11 +1834,13 @@ export function ShowerPanelsPage({ onNavigate }) {
 
   return (
     <div className="apx-page-wrap">
-      {showerPanelsPage.heroVideo ? (
-        <PageHeroVideo videoSrc={showerPanelsPage.heroVideo} label="ShowerPanels Showcase Video" />
-      ) : (
-        <PageSlideshow slides={showerPanelsPage.slides} altPrefix="ShowerPanels Prefab" />
-      )}
+      <PageHeroMedia
+        slides={showerPanelsPage.slides}
+        heroVideo={showerPanelsPage.heroVideo}
+        heroDisplayMode={showerPanelsPage.heroDisplayMode}
+        altPrefix="ShowerPanels Prefab"
+        videoLabel="ShowerPanels Showcase Video"
+      />
 
       <section className="apx-subpage-intro-section">
         <div className="apx-container">
@@ -2011,6 +2072,7 @@ export function TilesPage({ onNavigate }) {
       title: p.title || pagesData.tilesPage.title,
       subtitle: p.subtitle || pagesData.tilesPage.subtitle,
       heroVideo: p.heroVideo !== undefined ? p.heroVideo : pagesData.tilesPage.heroVideo,
+      heroDisplayMode: p.heroDisplayMode || '',
       slides: p.slides || [],
       heroImages: p.heroImages?.length ? p.heroImages : pagesData.tilesPage.heroImages,
       brands: p.data?.brands?.length ? p.data.brands : pagesData.tilesPage.brands,
@@ -2042,14 +2104,13 @@ export function TilesPage({ onNavigate }) {
 
   return (
     <div className="apx-page-wrap">
-      {tilesPage.heroVideo ? (
-        <PageHeroVideo
-          videoSrc={tilesPage.heroVideo}
-          label="Apex Marble Tiles Showcase Video"
-        />
-      ) : tilesPage.slides?.length > 0 ? (
-        <PageSlideshow slides={tilesPage.slides} altPrefix="Apex Marble Tiles" />
-      ) : null}
+      <PageHeroMedia
+        slides={tilesPage.slides}
+        heroVideo={tilesPage.heroVideo}
+        heroDisplayMode={tilesPage.heroDisplayMode}
+        altPrefix="Apex Marble Tiles"
+        videoLabel="Apex Marble Tiles Showcase Video"
+      />
 
       <section className="apx-catalog-section">
         <div className="apx-container">
@@ -2201,6 +2262,7 @@ export function PromotionalTilesPage({ onNavigate }) {
       subtitle: p.subtitle || pagesData.promotionalTilesPage.subtitle,
       slides: p.slides || [],
       heroVideo: p.heroVideo || '',
+      heroDisplayMode: p.heroDisplayMode || '',
       collections: p.data?.collections?.length
         ? p.data.collections
         : pagesData.promotionalTilesPage.collections
@@ -2209,11 +2271,13 @@ export function PromotionalTilesPage({ onNavigate }) {
 
   return (
     <div className="apx-page-wrap">
-      {promotionalTilesPage.heroVideo ? (
-        <PageHeroVideo videoSrc={promotionalTilesPage.heroVideo} label="Promotional Tiles Video" />
-      ) : promotionalTilesPage.slides?.length > 0 ? (
-        <PageSlideshow slides={promotionalTilesPage.slides} altPrefix="Promotional Tiles" />
-      ) : null}
+      <PageHeroMedia
+        slides={promotionalTilesPage.slides}
+        heroVideo={promotionalTilesPage.heroVideo}
+        heroDisplayMode={promotionalTilesPage.heroDisplayMode}
+        altPrefix="Promotional Tiles"
+        videoLabel="Promotional Tiles Video"
+      />
       <section className="apx-page-banner">
         <div className="apx-container">
           <span className="apx-eyebrow">
@@ -2339,6 +2403,7 @@ export function FlooringPage({ onNavigate }) {
       title: p.title || pagesData.flooringPage.title,
       slides: p.slides?.length ? p.slides : pagesData.flooringPage.slides,
       heroVideo: p.heroVideo || '',
+      heroDisplayMode: p.heroDisplayMode || '',
       paragraphs: p.paragraphs?.length ? p.paragraphs : pagesData.flooringPage.paragraphs,
       galleryHeading: p.data?.galleryHeading || pagesData.flooringPage.galleryHeading,
       gallerySubheading: p.data?.gallerySubheading || pagesData.flooringPage.gallerySubheading,
@@ -2410,11 +2475,13 @@ export function FlooringPage({ onNavigate }) {
 
   return (
     <div className="apx-page-wrap">
-      {flooringPage.heroVideo ? (
-        <PageHeroVideo videoSrc={flooringPage.heroVideo} label="Hardwood & LVP Flooring Video" />
-      ) : (
-        <PageSlideshow slides={flooringPage.slides} altPrefix="Hardwood & LVP Flooring" />
-      )}
+      <PageHeroMedia
+        slides={flooringPage.slides}
+        heroVideo={flooringPage.heroVideo}
+        heroDisplayMode={flooringPage.heroDisplayMode}
+        altPrefix="Hardwood & LVP Flooring"
+        videoLabel="Hardwood & LVP Flooring Video"
+      />
 
       <section className="apx-subpage-intro-section">
         <div className="apx-container">
@@ -2676,6 +2743,7 @@ export function GalleryPage({ onNavigate }) {
       title: p.title || pagesData.galleryPage.title,
       subtitle: p.subtitle || pagesData.galleryPage.subtitle,
       heroVideo: p.heroVideo !== undefined ? p.heroVideo : pagesData.galleryPage.heroVideo,
+      heroDisplayMode: p.heroDisplayMode || '',
       slides: p.slides || [],
       images: p.galleryImages?.length
         ? p.galleryImages.map((g) => resolveMediaUrl(typeof g === 'string' ? g : g.url))
@@ -2686,15 +2754,14 @@ export function GalleryPage({ onNavigate }) {
 
   return (
     <div className="apx-page-wrap">
-      {galleryPage.heroVideo ? (
-        <PageHeroVideo
-          videoSrc={galleryPage.heroVideo}
-          poster={galleryPage.images?.[0]}
-          label="Apex Marble Gallery Showcase Video"
-        />
-      ) : galleryPage.slides?.length > 0 ? (
-        <PageSlideshow slides={galleryPage.slides} altPrefix="Apex Marble Gallery" />
-      ) : null}
+      <PageHeroMedia
+        slides={galleryPage.slides}
+        heroVideo={galleryPage.heroVideo}
+        heroDisplayMode={galleryPage.heroDisplayMode}
+        poster={galleryPage.images?.[0]}
+        altPrefix="Apex Marble Gallery"
+        videoLabel="Apex Marble Gallery Showcase Video"
+      />
 
       <section className="apx-page-banner">
         <div className="apx-container apx-banner-split">
@@ -2799,7 +2866,11 @@ export function AboutPage({ onNavigate }) {
   return (
     <div className="apx-page-wrap">
       {aboutPage.slides?.length > 0 && (
-        <PageSlideshow slides={aboutPage.slides} altPrefix="About Apex Marble" />
+        <PageHeroMedia
+          slides={aboutPage.slides}
+          heroDisplayMode="slider"
+          altPrefix="About Apex Marble"
+        />
       )}
       <section className="apx-page-banner">
         <div className="apx-container">
@@ -2867,25 +2938,27 @@ export function AboutPage({ onNavigate }) {
                 />
               </div>
 
-              <div className="apx-video-frame">
-                {aboutPage.heroVideo ? (
-                  <video
-                    key={aboutPage.heroVideo}
-                    src={resolveMediaUrl(aboutPage.heroVideo)}
-                    controls
-                    playsInline
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  />
-                ) : aboutPage.videoEmbedUrl ? (
-                  <iframe
-                    src={aboutPage.videoEmbedUrl}
-                    title="Apex Marble Showroom Tour"
-                    referrerPolicy="strict-origin-when-cross-origin"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                ) : null}
-              </div>
+              {(aboutPage.heroVideo || aboutPage.videoEmbedUrl) && (
+                <div className="apx-video-frame">
+                  {aboutPage.heroVideo ? (
+                    <video
+                      key={aboutPage.heroVideo}
+                      src={resolveMediaUrl(aboutPage.heroVideo)}
+                      controls
+                      playsInline
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                  ) : (
+                    <iframe
+                      src={aboutPage.videoEmbedUrl}
+                      title="Apex Marble Showroom Tour"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -3081,6 +3154,7 @@ export function ContactPage() {
       subtitle: p.subtitle || pagesData.contactPage.subtitle,
       slides: p.slides?.length ? p.slides : pagesData.contactPage.slides,
       heroVideo: p.heroVideo || '',
+      heroDisplayMode: p.heroDisplayMode || '',
       featureImage: resolveMediaUrl(p.featureImage || pagesData.contactPage.featureImage),
       quoteHeading: p.data?.quoteHeading || pagesData.contactPage.quoteHeading,
       quoteSubheading: p.data?.quoteSubheading || pagesData.contactPage.quoteSubheading,
@@ -3108,11 +3182,13 @@ export function ContactPage() {
 
   return (
     <div className="apx-page-wrap">
-      {contactPage.heroVideo ? (
-        <PageHeroVideo videoSrc={contactPage.heroVideo} label="Apex Marble Showroom Video" />
-      ) : (
-        <PageSlideshow slides={contactPage.slides} altPrefix="Apex Marble San Jose Showroom" />
-      )}
+      <PageHeroMedia
+        slides={contactPage.slides}
+        heroVideo={contactPage.heroVideo}
+        heroDisplayMode={contactPage.heroDisplayMode}
+        altPrefix="Apex Marble San Jose Showroom"
+        videoLabel="Apex Marble Showroom Video"
+      />
 
       {/* 4 Contact Info Cards ("Let's Build Something Exceptional") */}
       <section className="apx-subpage-intro-section">
