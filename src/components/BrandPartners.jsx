@@ -1,9 +1,10 @@
 import React, { useRef, useState } from 'react';
-import { websiteData } from '../data/websiteData';
 import { ChevronLeft, ChevronRight, ShieldCheck } from 'lucide-react';
+import { resolveMediaUrl, useSiteConfig } from '../services/backendApi';
 
 export default function BrandPartners() {
-  const { partnersSection } = websiteData;
+  // API: GET /api/public/site-config — Loads Home brand partners logos & section headings
+  const { partnersSection } = useSiteConfig();
   const partners = partnersSection.partners;
 
   const trackRef = useRef(null);
@@ -62,7 +63,7 @@ export default function BrandPartners() {
               >
                 <div className="apx-partner-img-wrap">
                   <img
-                    src={partner.image}
+                    src={resolveMediaUrl(partner.image)}
                     alt={partner.name}
                     className="apx-partner-logo"
                     loading="lazy"

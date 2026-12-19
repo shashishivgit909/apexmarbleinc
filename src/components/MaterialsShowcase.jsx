@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { websiteData } from '../data/websiteData';
 import { ArrowUpRight, Layers, CheckCircle2 } from 'lucide-react';
+import { resolveMediaUrl, useSiteConfig } from '../services/backendApi';
 
 export default function MaterialsShowcase({ onNavigate }) {
-  const { materialsSection } = websiteData;
+  // API: GET /api/public/site-config — Loads Home 6-card materials showcase section
+  const { materialsSection } = useSiteConfig();
   const items = materialsSection.items;
   const [activeFilter, setActiveFilter] = useState('all');
 
@@ -81,7 +82,7 @@ export default function MaterialsShowcase({ onNavigate }) {
                 <div className="apx-card-media">
                   {/* <span className="apx-card-series">SERIES {badgeNum}</span> */}
                   <img
-                    src={item.image}
+                    src={resolveMediaUrl(item.image)}
                     alt={item.title}
                     className="apx-card-img"
                     loading="lazy"

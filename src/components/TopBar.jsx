@@ -1,9 +1,10 @@
 import React from 'react';
-import { websiteData } from '../data/websiteData';
 import { Phone, MapPin, FileText, Clock, ArrowUpRight } from 'lucide-react';
+import { useSiteConfig } from '../services/backendApi';
 
 export default function TopBar() {
-  const { company } = websiteData;
+  // API: GET /api/public/site-config — Loads live company phone, address, and maps link
+  const { company } = useSiteConfig();
 
   return (
     <div id="top-contact-bar" className="top-bar-container">

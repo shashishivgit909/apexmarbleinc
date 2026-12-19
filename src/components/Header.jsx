@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { websiteData } from '../data/websiteData';
 import { ChevronDown, Menu, X, ArrowUpRight } from 'lucide-react';
+import { useSiteConfig } from '../services/backendApi';
 
 // Important headings displayed in the desktop navigation headers
 const IMPORTANT_NAV_IDS = ['home', 'slabs', 'tiles', 'pre-fab', 'gallery', 'about', 'contact'];
 
 export default function Header({ currentRoute = '/', onNavigate }) {
-  const { company, navigation } = websiteData;
+  // API: GET /api/public/site-config — Loads live company branding and site navigation
+  const { company, navigation } = useSiteConfig();
 
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [mobileExpandedId, setMobileExpandedId] = useState(null);

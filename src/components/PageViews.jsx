@@ -22,7 +22,12 @@ import {
 } from 'lucide-react';
 import { pagesData } from '../data/pagesData';
 import { websiteData } from '../data/websiteData';
-import { useGoogleSheetInventory } from '../utils/googleSheetInventory';
+import {
+  resolveMediaUrl,
+  useBackendMaterialDetail,
+  useBackendPage,
+  useSiteConfig
+} from '../services/backendApi';
 
 const COLOR_ALIASES = {
   grey: ['grey', 'gray', 'silver', 'steel', 'gris', 'grigio'],
@@ -92,14 +97,25 @@ function buildDimensionRows(dimensions, area) {
   return rows;
 }
 
-// Reusable automatic page hero slideshow (same behavior & style as home hero)
+// Reusable automatic page hero slideshow (supports both string URLs and backend slide objects)
 function PageSlideshow({ slides, altPrefix = 'Apex Marble Showroom' }) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const total = slides ? slides.length : 0;
+  const normalizedSlides = useMemo(
+    () =>
+      (slides || [])
+        .map((s, idx) =>
+          typeof s === 'string'
+            ? { url: s, alt: `${altPrefix} Slide ${idx + 1}` }
+            : { url: s?.url || '', alt: s?.alt || s?.title || `${altPrefix} Slide ${idx + 1}` }
+        )
+        .filter((s) => Boolean(s.url)),
+    [slides, altPrefix]
+  );
+  const total = normalizedSlides.length;
 
   useEffect(() => {
     setCurrentIndex(0);
-  }, [slides]);
+  }, [total]);
 
   useEffect(() => {
     if (total <= 1) return undefined;
@@ -109,20 +125,20 @@ function PageSlideshow({ slides, altPrefix = 'Apex Marble Showroom' }) {
     return () => clearInterval(timer);
   }, [currentIndex, total]);
 
-  if (!slides || total === 0) return null;
+  if (total === 0) return null;
 
   return (
     <section className="apx-hero-section apx-subpage-hero">
       <div className="apx-hero-stage apx-subpage-stage">
-        {slides.map((src, idx) => (
+        {normalizedSlides.map((slide, idx) => (
           <div
-            key={idx}
+            key={`${slide.url}-${idx}`}
             className={`apx-hero-slide ${idx === currentIndex ? 'is-active' : ''}`}
             aria-hidden={idx !== currentIndex}
           >
             <img
-              src={src}
-              alt={`${altPrefix} Slide ${idx + 1}`}
+              src={resolveMediaUrl(slide.url)}
+              alt={slide.alt}
               className="apx-hero-img"
               loading={idx === 0 ? 'eager' : 'lazy'}
               onError={(e) => {
@@ -161,23 +177,25 @@ function PageSlideshow({ slides, altPrefix = 'Apex Marble Showroom' }) {
   );
 }
 
-// Reusable architectural hero video banner (for Tiles & Gallery pages)
+// Reusable architectural hero video banner (for Tiles, Gallery, or any page with an uploaded video)
 function PageHeroVideo({ videoSrc, poster, label = 'Apex Marble Showcase Video' }) {
   const videoRef = useRef(null);
   const [isPaused, setIsPaused] = useState(false);
+  const resolvedSrc = resolveMediaUrl(videoSrc);
+  const resolvedPoster = poster ? resolveMediaUrl(poster) : undefined;
 
   useEffect(() => {
     const vid = videoRef.current;
-    if (!vid || !videoSrc) return;
+    if (!vid || !resolvedSrc) return;
     vid.muted = true;
     vid.load();
     const playPromise = vid.play();
     if (playPromise && typeof playPromise.catch === 'function') {
       playPromise.catch(() => {});
     }
-  }, [videoSrc]);
+  }, [resolvedSrc]);
 
-  if (!videoSrc) return null;
+  if (!resolvedSrc) return null;
 
   const togglePlayback = () => {
     const vid = videoRef.current;
@@ -195,11 +213,11 @@ function PageHeroVideo({ videoSrc, poster, label = 'Apex Marble Showcase Video' 
     <section className="apx-hero-section apx-subpage-hero">
       <div className="apx-hero-stage apx-subpage-stage">
         <video
-          key={videoSrc}
+          key={resolvedSrc}
           ref={videoRef}
           className="apx-hero-img apx-hero-video"
-          src={videoSrc}
-          poster={poster || undefined}
+          src={resolvedSrc}
+          poster={resolvedPoster}
           autoPlay
           muted
           loop
@@ -225,6 +243,7 @@ function PageHeroVideo({ videoSrc, poster, label = 'Apex Marble Showcase Video' 
 // Product Detail Lightbox / Modal
 function ProductDetailModal({ product, onClose, onNavigate }) {
   const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const { company } = useSiteConfig();
 
   if (!product) return null;
 
@@ -253,7 +272,7 @@ function ProductDetailModal({ product, onClose, onNavigate }) {
           <div className="apx-modal-media">
             <div className="apx-modal-main-img-wrap">
               <img
-                src={imgs[activeImgIdx] || product.image}
+                src={resolveMediaUrl(imgs[activeImgIdx] || product.image)}
                 alt={product.title}
                 className="apx-modal-main-img"
                 onError={(e) => {
@@ -277,7 +296,7 @@ function ProductDetailModal({ product, onClose, onNavigate }) {
                     onClick={() => setActiveImgIdx(idx)}
                   >
                     <img
-                      src={imgUrl}
+                      src={resolveMediaUrl(imgUrl)}
                       alt={`${product.title} view ${idx + 1}`}
                       onError={(e) => {
                         const fb = fallbacks[idx];
@@ -321,21 +340,44 @@ function ProductDetailModal({ product, onClose, onNavigate }) {
               {(() => {
                 const modalDimRows = buildDimensionRows(product.dimensions, product.area);
                 if (modalDimRows.length === 0) return null;
+                const hasModalArea = modalDimRows.some((row) => row.sqft);
                 return (
                   <div className="apx-spec-pill apx-spec-pill-dimensions">
-                    <span className="apx-spec-lbl">Dimensions &amp; Area (Sq. Ft.)</span>
-                    <div className="apx-spec-val apx-spec-val-dimensions">
-                      {modalDimRows.map((row, idx) => (
-                        <div key={idx} className="apx-dimension-line">
-                          <span className="apx-dimension-size">{row.dim || row.sqft}</span>
-                          {row.dim && row.sqft ? (
-                            <span className="apx-dimension-sqft">({row.sqft})</span>
-                          ) : (
-                            <span className="apx-dimension-sqft" aria-hidden="true" />
-                          )}
+                    {hasModalArea ? (
+                      <div className="apx-dimension-table" role="table" aria-label="Dimensions and Area">
+                        <div className="apx-dimension-head" role="row">
+                          <span className="apx-spec-lbl apx-dimension-col-head" role="columnheader">
+                            Dimensions
+                          </span>
+                          <span className="apx-spec-lbl apx-dimension-col-head is-area" role="columnheader">
+                            Area (Sq. Ft.)
+                          </span>
                         </div>
-                      ))}
-                    </div>
+                        <div className="apx-spec-val apx-spec-val-dimensions" role="rowgroup">
+                          {modalDimRows.map((row, idx) => (
+                            <div key={idx} className="apx-dimension-line" role="row">
+                              <span className="apx-dimension-size" role="cell">
+                                {row.dim || '—'}
+                              </span>
+                              <span className="apx-dimension-sqft" role="cell">
+                                {row.sqft ? `(${row.sqft})` : '—'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <span className="apx-spec-lbl">Dimensions</span>
+                        <div className="apx-spec-val apx-spec-val-dimensions is-single-col">
+                          {modalDimRows.map((row, idx) => (
+                            <div key={idx} className="apx-dimension-line">
+                              <span className="apx-dimension-size">{row.dim}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    )}
                   </div>
                 );
               })()}
@@ -413,9 +455,9 @@ function ProductDetailModal({ product, onClose, onNavigate }) {
                 <span>Request Quote for {product.title}</span>
                 <ArrowUpRight size={15} />
               </a>
-              <a href="tel:+14082781300" className="apx-btn-secondary">
+              <a href={`tel:+1${company.phonePlain}`} className="apx-btn-secondary">
                 <Phone size={15} />
-                <span>(408) 278-1300</span>
+                <span>{company.phone}</span>
               </a>
             </div>
           </div>
@@ -492,68 +534,46 @@ function getCollectionProducts(inventory, categoryKey, materialKey) {
   return inventory;
 }
 
-// Dedicated Product Detail Page (/product-view?id=Antares)
+// Dedicated Product Detail Page (/product-view?id=Antares) — Powered by Backend MongoDB API
 export function ProductViewPage({ search = '', onNavigate }) {
-  const { inventory: liveInventory } = useGoogleSheetInventory();
   const [imageState, setImageState] = useState({ productId: '', idx: 0 });
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const { company } = useSiteConfig();
 
   const params = useMemo(() => new URLSearchParams(search), [search]);
   const productIdParam = (params.get('id') || '').trim();
   const fromParam = (params.get('from') || '').trim();
 
-  const product = useMemo(() => {
-    if (!productIdParam || !liveInventory || liveInventory.length === 0) return null;
-    const lowerTarget = productIdParam.toLowerCase();
-    return (
-      liveInventory.find((p) => p.id === productIdParam) ||
-      liveInventory.find((p) => (p.id || '').toLowerCase() === lowerTarget) ||
-      liveInventory.find((p) => (p.title || '').toLowerCase() === lowerTarget) ||
-      liveInventory.find(
-        (p) => (p.id || '').replace(/_/g, ' ').toLowerCase() === lowerTarget.replace(/_/g, ' ')
-      ) ||
-      null
-    );
-  }, [liveInventory, productIdParam]);
+  // API: GET /api/public/materials/:id?from=<slug> — Fetches slab specs, category, and prev/next siblings from MongoDB
+  const {
+    product,
+    category: apiCategory,
+    prevProduct,
+    nextProduct,
+    loading
+  } = useBackendMaterialDetail(productIdParam, fromParam);
 
   const category = useMemo(
-    () => resolveProductCategory(product, fromParam),
-    [product, fromParam]
+    () => apiCategory || resolveProductCategory(product, fromParam),
+    [apiCategory, product, fromParam]
   );
-
-  const categoryProducts = useMemo(() => {
-    const list = getCollectionProducts(liveInventory, category.key, category.materialKey);
-    return [...list].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
-  }, [liveInventory, category]);
-
-  const { prevProduct, nextProduct } = useMemo(() => {
-    if (!product || categoryProducts.length <= 1) {
-      return { prevProduct: null, nextProduct: null };
-    }
-    const idx = categoryProducts.findIndex((p) => p.id === product.id);
-    if (idx === -1) {
-      return { prevProduct: null, nextProduct: null };
-    }
-    const prevIdx = (idx - 1 + categoryProducts.length) % categoryProducts.length;
-    const nextIdx = (idx + 1) % categoryProducts.length;
-    return {
-      prevProduct: categoryProducts[prevIdx],
-      nextProduct: categoryProducts[nextIdx]
-    };
-  }, [product, categoryProducts]);
 
   const imgs = useMemo(() => {
     if (!product) return [];
-    return product.images && product.images.length > 0
-      ? product.images
-      : [product.image].filter(Boolean);
+    const list =
+      product.images && product.images.length > 0
+        ? product.images
+        : [product.image].filter(Boolean);
+    return list.map(resolveMediaUrl);
   }, [product]);
 
   const fallbacks = useMemo(() => {
     if (!product) return [];
-    return product.fallbackImages && product.fallbackImages.length > 0
-      ? product.fallbackImages
-      : [product.fallbackImage].filter(Boolean);
+    const list =
+      product.fallbackImages && product.fallbackImages.length > 0
+        ? product.fallbackImages
+        : [product.fallbackImage].filter(Boolean);
+    return list.map(resolveMediaUrl);
   }, [product]);
 
   const activeImgIdx =
@@ -580,6 +600,20 @@ export function ProductViewPage({ search = '', onNavigate }) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   });
+
+  if (loading && !product) {
+    return (
+      <div className="apx-page-wrap">
+        <section className="apx-pd-section">
+          <div className="apx-pd-container">
+            <div className="apx-empty-state">
+              <p>Loading stone specifications...</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -628,8 +662,7 @@ export function ProductViewPage({ search = '', onNavigate }) {
     rawBatch &&
     (!isQuartzOrCambriaOrSilestone || /^#?AQ[A-Z]*\d{3,6}$/i.test(rawBatch));
 
-  const isQuartzite = (product.material || '').toLowerCase().trim() === 'quartzite';
-  const showDiscount = !isQuartzite && product.discount && product.discount !== '0%';
+  const showDiscount = Boolean(product.discount && product.discount !== '0%' && product.discount !== '0');
   const hasPricing = Boolean(showDiscount || product.msrp || product.promoPrice || product.inventory);
 
   const dimensionRows = buildDimensionRows(product.dimensions, product.area);
@@ -775,7 +808,7 @@ export function ProductViewPage({ search = '', onNavigate }) {
                     aria-label={`View ${product.title} photo ${idx + 1}`}
                   >
                     <img
-                      src={imgUrl}
+                      src={resolveMediaUrl(imgUrl)}
                       alt={`${product.title} view ${idx + 1}`}
                       onError={(e) => {
                         const fb = fallbacks[idx];
@@ -825,23 +858,48 @@ export function ProductViewPage({ search = '', onNavigate }) {
                     <strong className="apx-pd-spec-val">{rawBatch}</strong>
                   </div>
                 )}
-                {dimensionRows.length > 0 && (
-                  <div className="apx-pd-spec-box apx-pd-spec-box-dimensions">
-                    <span className="apx-pd-spec-label">Dimensions &amp; Area (Sq. Ft.)</span>
-                    <div className="apx-pd-spec-val apx-spec-val-dimensions">
-                      {dimensionRows.map((row, idx) => (
-                        <div key={idx} className="apx-dimension-line">
-                          <span className="apx-dimension-size">{row.dim || row.sqft}</span>
-                          {row.dim && row.sqft ? (
-                            <span className="apx-dimension-sqft">({row.sqft})</span>
-                          ) : (
-                            <span className="apx-dimension-sqft" aria-hidden="true" />
-                          )}
+                {dimensionRows.length > 0 && (() => {
+                  const hasArea = dimensionRows.some((row) => row.sqft);
+                  return (
+                    <div className="apx-pd-spec-box apx-pd-spec-box-dimensions">
+                      {hasArea ? (
+                        <div className="apx-dimension-table" role="table" aria-label="Dimensions and Area">
+                          <div className="apx-dimension-head" role="row">
+                            <span className="apx-pd-spec-label apx-dimension-col-head" role="columnheader">
+                              Dimensions
+                            </span>
+                            <span className="apx-pd-spec-label apx-dimension-col-head is-area" role="columnheader">
+                              Area (Sq. Ft.)
+                            </span>
+                          </div>
+                          <div className="apx-pd-spec-val apx-spec-val-dimensions" role="rowgroup">
+                            {dimensionRows.map((row, idx) => (
+                              <div key={idx} className="apx-dimension-line" role="row">
+                                <span className="apx-dimension-size" role="cell">
+                                  {row.dim || '—'}
+                                </span>
+                                <span className="apx-dimension-sqft" role="cell">
+                                  {row.sqft ? `(${row.sqft})` : '—'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                      ))}
+                      ) : (
+                        <>
+                          <span className="apx-pd-spec-label">Dimensions</span>
+                          <div className="apx-pd-spec-val apx-spec-val-dimensions is-single-col">
+                            {dimensionRows.map((row, idx) => (
+                              <div key={idx} className="apx-dimension-line">
+                                <span className="apx-dimension-size">{row.dim}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      )}
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
                 {product.thickness && (
                   <div className="apx-pd-spec-box">
                     <span className="apx-pd-spec-label">Thickness</span>
@@ -939,9 +997,9 @@ export function ProductViewPage({ search = '', onNavigate }) {
                 <span>Request A Quote for {product.title}</span>
                 <ArrowUpRight size={15} />
               </a>
-              <a href="tel:+14082781300" className="apx-btn-secondary">
+              <a href={`tel:+1${company.phonePlain}`} className="apx-btn-secondary">
                 <Phone size={15} />
-                <span>(408) 278-1300</span>
+                <span>{company.phone}</span>
               </a>
             </div>
           </div>
@@ -1004,10 +1062,29 @@ export function ProductViewPage({ search = '', onNavigate }) {
 
 // 1. /slabs Overview Page
 export function SlabsOverviewPage({ onNavigate }) {
-  const { slabsOverview } = pagesData;
+  // API: GET /api/public/pages/slabs — Loads Slabs Overview cards, copy, and optional slider/video
+  const { data: apiData } = useBackendPage('slabs');
+  const slabsOverview = useMemo(() => {
+    const p = apiData?.page;
+    if (!p) return pagesData.slabsOverview;
+    return {
+      ...pagesData.slabsOverview,
+      eyebrow: p.eyebrow || pagesData.slabsOverview.eyebrow,
+      title: p.title || pagesData.slabsOverview.title,
+      subtitle: p.subtitle || pagesData.slabsOverview.subtitle,
+      slides: p.slides || [],
+      heroVideo: p.heroVideo || '',
+      categories: p.data?.categories?.length ? p.data.categories : pagesData.slabsOverview.categories
+    };
+  }, [apiData]);
 
   return (
     <div className="apx-page-wrap">
+      {slabsOverview.heroVideo ? (
+        <PageHeroVideo videoSrc={slabsOverview.heroVideo} label="Apex Marble Slabs Showcase" />
+      ) : slabsOverview.slides?.length > 0 ? (
+        <PageSlideshow slides={slabsOverview.slides} altPrefix="Apex Marble Slabs" />
+      ) : null}
       <section className="apx-page-banner">
         <div className="apx-container">
           <span className="apx-eyebrow">
@@ -1084,8 +1161,29 @@ export function SlabsOverviewPage({ onNavigate }) {
 
 // 2. Material Collection Page (/quartzite-slabs, /granite-slabs, /marble-slabs, /quartz-slabs, /porcelain-slabs, /dekton-slabs, /specialty-slabs, /promotional-slabs, /countertops)
 export function MaterialCollectionPage({ pageKey, onNavigate }) {
-  const config = pagesData.materialCollections[pageKey];
-  const { inventory: liveInventory } = useGoogleSheetInventory();
+  const fallbackConfig = pagesData.materialCollections[pageKey];
+  // API: GET /api/public/pages/:pageKey — Loads this collection's slider images, optional video, copy, and MongoDB materials
+  const { data: apiData, loading } = useBackendPage(pageKey);
+  const config = useMemo(() => {
+    const p = apiData?.page;
+    if (!p) return fallbackConfig;
+    return {
+      ...fallbackConfig,
+      materialKey: p.materialKey || fallbackConfig?.materialKey || '',
+      eyebrow: p.eyebrow || fallbackConfig?.eyebrow || '',
+      title: p.title || fallbackConfig?.title || '',
+      exploreHeading: p.exploreHeading || fallbackConfig?.exploreHeading || '',
+      slides: Array.isArray(p.slides) && p.slides.length > 0 ? p.slides : fallbackConfig?.slides || [],
+      heroVideo: p.heroVideo || '',
+      paragraphs: Array.isArray(p.paragraphs) && p.paragraphs.length > 0 ? p.paragraphs : fallbackConfig?.paragraphs || [],
+      metaLines: Array.isArray(p.metaLines) && p.metaLines.length > 0 ? p.metaLines : fallbackConfig?.metaLines || [],
+      showBrandFilter: p.showBrandFilter ?? fallbackConfig?.showBrandFilter,
+      showDiscountFilter: p.showDiscountFilter ?? fallbackConfig?.showDiscountFilter,
+      showSubMaterialFilter: p.showSubMaterialFilter ?? fallbackConfig?.showSubMaterialFilter
+    };
+  }, [apiData, fallbackConfig]);
+
+  const baseProducts = useMemo(() => apiData?.materials || [], [apiData]);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('az');
   const [colorFilter, setColorFilter] = useState('all');
@@ -1103,43 +1201,6 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
     setSubMaterialFilter('all');
     setSelectedProduct(null);
   }, [pageKey]);
-
-  const baseProducts = useMemo(() => {
-    if (!config) return [];
-    const targetMat = config.materialKey.toLowerCase().trim();
-
-    if (pageKey === 'specialty-slabs') {
-      // Pull directly from the live Google Sheet rows routed to /specialty-slabs (e.g. Onyz, Traventine, Specialty)
-      return liveInventory.filter((p) => {
-        const m = (p.material || '').toLowerCase().trim();
-        const backlink = (p.backlinkUrl || '').toLowerCase();
-        const cat = (p.categoryName || '').toLowerCase();
-        return (
-          m === 'specialty' ||
-          m === 'onyz' ||
-          m === 'onyx' ||
-          m === 'traventine' ||
-          m === 'travertine' ||
-          backlink.includes('specialty-slabs') ||
-          cat.includes('speciality') ||
-          cat.includes('specialty')
-        );
-      });
-    }
-
-    if (pageKey === 'promotional-slabs') {
-      return liveInventory.filter(
-        (p) =>
-          (p.material || '').toLowerCase().trim() === targetMat ||
-          (p.discount && p.discount !== '' && p.discount !== '0%')
-      );
-    }
-
-    // Exact material match from the live Google Sheet so "Quartzite" is never mixed into "Quartz"
-    return liveInventory.filter(
-      (p) => (p.material || '').toLowerCase().trim() === targetMat
-    );
-  }, [config, pageKey, liveInventory]);
 
   // Helper for badge: strictly uses ONLY the Google Sheet columns (Discount, Inventory, Coming Soon, New Arrivals).
   // No manual or default discount badge is added if the Discount column in the sheet is blank.
@@ -1163,13 +1224,8 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
       return { text: 'Sold Out', type: 'sold' };
     }
 
-    // 2. Discount badge ONLY if the Discount column in the Google Sheet has a value (never on Quartzite)
-    if (
-      pageKey !== 'quartzite-slabs' &&
-      discVal &&
-      discVal !== '0%' &&
-      discVal !== '0'
-    ) {
+    // 2. Discount badge if a discount value is configured
+    if (discVal && discVal !== '0%' && discVal !== '0') {
       const formattedDisc = discVal.toUpperCase().includes('OFF')
         ? discVal
         : `${discVal} OFF`;
@@ -1317,8 +1373,12 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
 
   return (
     <div className="apx-page-wrap">
-      {/* Page Slideshow from apexmarbleinc.com */}
-      <PageSlideshow slides={config.slides} altPrefix={config.title} />
+      {/* Page Hero Video or Slideshow (Managed via Dashboard & Backend API) */}
+      {config.heroVideo ? (
+        <PageHeroVideo videoSrc={config.heroVideo} label={`${config.title} Showcase Video`} />
+      ) : (
+        <PageSlideshow slides={config.slides} altPrefix={config.title} />
+      )}
 
       {/* Editorial Stone Specification Intro Card */}
       <section className="apx-subpage-intro-section">
@@ -1460,7 +1520,11 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
           </div>
 
           {/* Product Slab Cards Grid */}
-          {filteredProducts.length === 0 ? (
+          {loading && baseProducts.length === 0 ? (
+            <div className="apx-empty-state">
+              <p>Loading {config.title} inventory...</p>
+            </div>
+          ) : filteredProducts.length === 0 ? (
             <div className="apx-empty-state">
               <p>No matching slabs found. Try adjusting your search or filter criteria.</p>
               <button
@@ -1499,7 +1563,7 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
                         </span>
                       )}
                       <img
-                        src={product.image}
+                        src={resolveMediaUrl(product.image)}
                         alt={product.title}
                         className="apx-slab-img"
                         loading="lazy"
@@ -1543,13 +1607,31 @@ export function MaterialCollectionPage({ pageKey, onNavigate }) {
   );
 }
 
-// 3. /pre-fab Overview Page (Matches apexmarbleinc.com/pre-fab linking to Countertops & ShowerPanels)
+// 3. /pre-fab Overview Page
 export function PreFabPage({ onNavigate }) {
-  const { preFabPage } = pagesData;
+  // API: GET /api/public/pages/pre-fab — Loads Pre-Fab overview slider images, video, copy, and category cards
+  const { data: apiData } = useBackendPage('pre-fab');
+  const preFabPage = useMemo(() => {
+    const p = apiData?.page;
+    if (!p) return pagesData.preFabPage;
+    return {
+      ...pagesData.preFabPage,
+      eyebrow: p.eyebrow || pagesData.preFabPage.eyebrow,
+      title: p.title || pagesData.preFabPage.title,
+      slides: p.slides?.length ? p.slides : pagesData.preFabPage.slides,
+      heroVideo: p.heroVideo || '',
+      paragraphs: p.paragraphs?.length ? p.paragraphs : pagesData.preFabPage.paragraphs,
+      categories: p.data?.categories?.length ? p.data.categories : pagesData.preFabPage.categories
+    };
+  }, [apiData]);
 
   return (
     <div className="apx-page-wrap">
-      <PageSlideshow slides={preFabPage.slides} altPrefix="Apex Marble Pre-Fab Slabs" />
+      {preFabPage.heroVideo ? (
+        <PageHeroVideo videoSrc={preFabPage.heroVideo} label="Apex Marble Pre-Fab Slabs Video" />
+      ) : (
+        <PageSlideshow slides={preFabPage.slides} altPrefix="Apex Marble Pre-Fab Slabs" />
+      )}
 
       <section className="apx-subpage-intro-section">
         <div className="apx-container">
@@ -1635,59 +1717,40 @@ export function PreFabPage({ onNavigate }) {
   );
 }
 
-// 4. /showerpanels Page (Pulls live from Google Sheet rows where Material_Type === "Prefab Showerpanel")
+// 4. /showerpanels Page
 export function ShowerPanelsPage({ onNavigate }) {
-  const { showerPanelsPage } = pagesData;
-  const { inventory: liveInventory } = useGoogleSheetInventory();
+  // API: GET /api/public/pages/showerpanels — Loads ShowerPanels slides/video, specs, and MongoDB shower panel SKUs
+  const { data: apiData } = useBackendPage('showerpanels');
+  const showerPanelsPage = useMemo(() => {
+    const p = apiData?.page;
+    if (!p) return pagesData.showerPanelsPage;
+    return {
+      ...pagesData.showerPanelsPage,
+      eyebrow: p.eyebrow || pagesData.showerPanelsPage.eyebrow,
+      title: p.title || pagesData.showerPanelsPage.title,
+      collectionHeading: p.exploreHeading || p.data?.collectionHeading || pagesData.showerPanelsPage.collectionHeading,
+      specsSummary: p.data?.specsSummary || pagesData.showerPanelsPage.specsSummary,
+      slides: p.slides?.length ? p.slides : pagesData.showerPanelsPage.slides,
+      heroVideo: p.heroVideo || '',
+      paragraphs: p.paragraphs?.length ? p.paragraphs : pagesData.showerPanelsPage.paragraphs
+    };
+  }, [apiData]);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('az');
   const [colorFilter, setColorFilter] = useState('all');
   const [activePanel, setActivePanel] = useState(null);
 
   const sheetShowerPanels = useMemo(() => {
-    const rows = liveInventory.filter(
-      (p) => (p.material || '').toLowerCase().trim() === 'prefab showerpanel'
-    );
-    if (rows.length === 0) return showerPanelsPage.items;
-
-    return rows.map((p) => {
-      const invText = (p.inventory || '').trim();
-      const isOutOfStock =
-        invText.toLowerCase().includes('out of stock') ||
-        invText.toLowerCase().includes('sold out') ||
-        invText === '0';
-      const inStock = !isOutOfStock;
-      const titleLower = (p.title || '').toLowerCase();
-      let detectedColor = 'white';
-      for (const [colorKey, aliases] of Object.entries(COLOR_ALIASES)) {
-        if (aliases.some((w) => titleLower.includes(w))) {
-          detectedColor = colorKey;
-          break;
-        }
-      }
-
-      return {
-        sku: p.rawBatch || p.batch || p.id,
-        name: p.title,
-        color: detectedColor,
-        badge: p.discount
-          ? `${p.discount} OFF`
-          : inStock
-          ? 'SALE'
-          : 'SOLD OUT',
-        msrp: p.msrp ? p.msrp.replace(/per box/i, '').trim() : '$300.00',
-        salePrice: p.promoPrice
-          ? p.promoPrice.replace(/\(2 boxes\)/i, '').trim()
-          : '$495.00',
-        status: invText || (inStock ? 'In Stock' : 'Out of Stock'),
-        inStock,
-        dimensions: p.dimensions,
-        description: p.description,
-        image: p.image,
-        fallbackImage: p.fallbackImage
-      };
-    });
-  }, [liveInventory, showerPanelsPage.items]);
+    const rows = apiData?.items || [];
+    if (rows.length > 0) {
+      return rows.map((item) => ({
+        ...item,
+        image: resolveMediaUrl(item.image),
+        fallbackImage: resolveMediaUrl(item.fallbackImage)
+      }));
+    }
+    return pagesData.showerPanelsPage.items;
+  }, [apiData]);
 
   const filteredItems = useMemo(() => {
     let list = [...sheetShowerPanels];
@@ -1712,7 +1775,11 @@ export function ShowerPanelsPage({ onNavigate }) {
 
   return (
     <div className="apx-page-wrap">
-      <PageSlideshow slides={showerPanelsPage.slides} altPrefix="ShowerPanels Prefab" />
+      {showerPanelsPage.heroVideo ? (
+        <PageHeroVideo videoSrc={showerPanelsPage.heroVideo} label="ShowerPanels Showcase Video" />
+      ) : (
+        <PageSlideshow slides={showerPanelsPage.slides} altPrefix="ShowerPanels Prefab" />
+      )}
 
       <section className="apx-subpage-intro-section">
         <div className="apx-container">
@@ -1933,7 +2000,28 @@ export function ShowerPanelsPage({ onNavigate }) {
 
 // 5. /tiles Page
 export function TilesPage({ onNavigate }) {
-  const { tilesPage } = pagesData;
+  // API: GET /api/public/pages/tiles — Loads Tiles hero video/slides, brand partners, and uploaded gallery photos
+  const { data: apiData } = useBackendPage('tiles');
+  const tilesPage = useMemo(() => {
+    const p = apiData?.page;
+    if (!p) return pagesData.tilesPage;
+    return {
+      ...pagesData.tilesPage,
+      eyebrow: p.eyebrow || pagesData.tilesPage.eyebrow,
+      title: p.title || pagesData.tilesPage.title,
+      subtitle: p.subtitle || pagesData.tilesPage.subtitle,
+      heroVideo: p.heroVideo !== undefined ? p.heroVideo : pagesData.tilesPage.heroVideo,
+      slides: p.slides || [],
+      heroImages: p.heroImages?.length ? p.heroImages : pagesData.tilesPage.heroImages,
+      brands: p.data?.brands?.length ? p.data.brands : pagesData.tilesPage.brands,
+      galleryImages: p.galleryImages?.length
+        ? p.galleryImages.map((g) => ({
+            url: resolveMediaUrl(g.url),
+            title: g.title || g.alt || 'Tile Showcase'
+          }))
+        : pagesData.tilesPage.galleryImages
+    };
+  }, [apiData]);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('az');
   const [lightboxImg, setLightboxImg] = useState(null);
@@ -1954,10 +2042,14 @@ export function TilesPage({ onNavigate }) {
 
   return (
     <div className="apx-page-wrap">
-      <PageHeroVideo
-        videoSrc={tilesPage.heroVideo}
-        label="Apex Marble Tiles Showcase Video"
-      />
+      {tilesPage.heroVideo ? (
+        <PageHeroVideo
+          videoSrc={tilesPage.heroVideo}
+          label="Apex Marble Tiles Showcase Video"
+        />
+      ) : tilesPage.slides?.length > 0 ? (
+        <PageSlideshow slides={tilesPage.slides} altPrefix="Apex Marble Tiles" />
+      ) : null}
 
       <section className="apx-catalog-section">
         <div className="apx-container">
@@ -2096,10 +2188,32 @@ export function TilesPage({ onNavigate }) {
 
 // 6. /promotional-tiles Page
 export function PromotionalTilesPage({ onNavigate }) {
-  const { promotionalTilesPage, tilesPage } = pagesData;
+  // API: GET /api/public/pages/promotional-tiles — Loads promotional tile collections and optional banner media
+  const { data: apiData } = useBackendPage('promotional-tiles');
+  const { tilesPage } = pagesData;
+  const promotionalTilesPage = useMemo(() => {
+    const p = apiData?.page;
+    if (!p) return pagesData.promotionalTilesPage;
+    return {
+      ...pagesData.promotionalTilesPage,
+      eyebrow: p.eyebrow || pagesData.promotionalTilesPage.eyebrow,
+      title: p.title || pagesData.promotionalTilesPage.title,
+      subtitle: p.subtitle || pagesData.promotionalTilesPage.subtitle,
+      slides: p.slides || [],
+      heroVideo: p.heroVideo || '',
+      collections: p.data?.collections?.length
+        ? p.data.collections
+        : pagesData.promotionalTilesPage.collections
+    };
+  }, [apiData]);
 
   return (
     <div className="apx-page-wrap">
+      {promotionalTilesPage.heroVideo ? (
+        <PageHeroVideo videoSrc={promotionalTilesPage.heroVideo} label="Promotional Tiles Video" />
+      ) : promotionalTilesPage.slides?.length > 0 ? (
+        <PageSlideshow slides={promotionalTilesPage.slides} altPrefix="Promotional Tiles" />
+      ) : null}
       <section className="apx-page-banner">
         <div className="apx-container">
           <span className="apx-eyebrow">
@@ -2214,7 +2328,25 @@ export function PromotionalTilesPage({ onNavigate }) {
 
 // 7. /flooring Page
 export function FlooringPage({ onNavigate }) {
-  const { flooringPage } = pagesData;
+  // API: GET /api/public/pages/flooring — Loads Flooring hero slides/video, plank collections, and partners
+  const { data: apiData } = useBackendPage('flooring');
+  const flooringPage = useMemo(() => {
+    const p = apiData?.page;
+    if (!p) return pagesData.flooringPage;
+    return {
+      ...pagesData.flooringPage,
+      eyebrow: p.eyebrow || pagesData.flooringPage.eyebrow,
+      title: p.title || pagesData.flooringPage.title,
+      slides: p.slides?.length ? p.slides : pagesData.flooringPage.slides,
+      heroVideo: p.heroVideo || '',
+      paragraphs: p.paragraphs?.length ? p.paragraphs : pagesData.flooringPage.paragraphs,
+      galleryHeading: p.data?.galleryHeading || pagesData.flooringPage.galleryHeading,
+      gallerySubheading: p.data?.gallerySubheading || pagesData.flooringPage.gallerySubheading,
+      tabs: p.data?.tabs?.length ? p.data.tabs : pagesData.flooringPage.tabs,
+      items: p.data?.items?.length ? p.data.items : pagesData.flooringPage.items,
+      partners: p.data?.partners?.length ? p.data.partners : pagesData.flooringPage.partners
+    };
+  }, [apiData]);
   const [activeTab, setActiveTab] = useState('all');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
@@ -2261,7 +2393,8 @@ export function FlooringPage({ onNavigate }) {
     }
     if (!imgEl.dataset.slideFallbackUsed && flooringPage.slides?.length > 0) {
       imgEl.dataset.slideFallbackUsed = 'true';
-      imgEl.src = flooringPage.slides[idx % flooringPage.slides.length];
+      const firstSlide = flooringPage.slides[idx % flooringPage.slides.length];
+      imgEl.src = resolveMediaUrl(typeof firstSlide === 'string' ? firstSlide : firstSlide?.url || '');
     }
   };
 
@@ -2277,7 +2410,11 @@ export function FlooringPage({ onNavigate }) {
 
   return (
     <div className="apx-page-wrap">
-      <PageSlideshow slides={flooringPage.slides} altPrefix="Hardwood & LVP Flooring" />
+      {flooringPage.heroVideo ? (
+        <PageHeroVideo videoSrc={flooringPage.heroVideo} label="Hardwood & LVP Flooring Video" />
+      ) : (
+        <PageSlideshow slides={flooringPage.slides} altPrefix="Hardwood & LVP Flooring" />
+      )}
 
       <section className="apx-subpage-intro-section">
         <div className="apx-container">
@@ -2528,16 +2665,36 @@ export function FlooringPage({ onNavigate }) {
 
 // 8. /gallery Page
 export function GalleryPage({ onNavigate }) {
-  const { galleryPage } = pagesData;
+  // API: GET /api/public/pages/gallery — Loads Gallery hero video/slides and all uploaded showroom/project photos
+  const { data: apiData } = useBackendPage('gallery');
+  const galleryPage = useMemo(() => {
+    const p = apiData?.page;
+    if (!p) return pagesData.galleryPage;
+    return {
+      ...pagesData.galleryPage,
+      eyebrow: p.eyebrow || pagesData.galleryPage.eyebrow,
+      title: p.title || pagesData.galleryPage.title,
+      subtitle: p.subtitle || pagesData.galleryPage.subtitle,
+      heroVideo: p.heroVideo !== undefined ? p.heroVideo : pagesData.galleryPage.heroVideo,
+      slides: p.slides || [],
+      images: p.galleryImages?.length
+        ? p.galleryImages.map((g) => resolveMediaUrl(typeof g === 'string' ? g : g.url))
+        : pagesData.galleryPage.images
+    };
+  }, [apiData]);
   const [lightboxIdx, setLightboxIdx] = useState(null);
 
   return (
     <div className="apx-page-wrap">
-      <PageHeroVideo
-        videoSrc={galleryPage.heroVideo}
-        poster={galleryPage.images?.[0]}
-        label="Apex Marble Gallery Showcase Video"
-      />
+      {galleryPage.heroVideo ? (
+        <PageHeroVideo
+          videoSrc={galleryPage.heroVideo}
+          poster={galleryPage.images?.[0]}
+          label="Apex Marble Gallery Showcase Video"
+        />
+      ) : galleryPage.slides?.length > 0 ? (
+        <PageSlideshow slides={galleryPage.slides} altPrefix="Apex Marble Gallery" />
+      ) : null}
 
       <section className="apx-page-banner">
         <div className="apx-container apx-banner-split">
@@ -2611,11 +2768,39 @@ export function GalleryPage({ onNavigate }) {
 
 // 9. /about Page
 export function AboutPage({ onNavigate }) {
-  const { aboutPage } = pagesData;
-  const { aboutSection } = websiteData;
+  // API: GET /api/public/pages/about — Loads About copy, showroom photo, and uploaded video or YouTube embed
+  const { data: apiData } = useBackendPage('about');
+  // API: GET /api/public/site-config — Loads shared showroom stats bar
+  const { aboutSection } = useSiteConfig();
+  const aboutPage = useMemo(() => {
+    const p = apiData?.page;
+    if (!p) return pagesData.aboutPage;
+    return {
+      ...pagesData.aboutPage,
+      eyebrow: p.eyebrow || pagesData.aboutPage.eyebrow,
+      title: p.title || pagesData.aboutPage.title,
+      paragraphs: p.paragraphs?.length ? p.paragraphs : pagesData.aboutPage.paragraphs,
+      slides: p.slides || [],
+      heroVideo: p.heroVideo || '',
+      videoEmbedUrl: p.videoEmbedUrl !== undefined ? p.videoEmbedUrl : pagesData.aboutPage.videoEmbedUrl,
+      showroomImage: resolveMediaUrl(p.featureImage || pagesData.aboutPage.showroomImage),
+      remoteShowroomImage: p.data?.remoteShowroomImage || pagesData.aboutPage.remoteShowroomImage,
+      showroomBox: p.data?.showroomBox || pagesData.aboutPage.showroomBox,
+      highlightsTitle: p.data?.highlightsTitle || pagesData.aboutPage.highlightsTitle,
+      highlightsIntro: p.data?.highlightsIntro || pagesData.aboutPage.highlightsIntro,
+      projectTypesHeading: p.data?.projectTypesHeading || pagesData.aboutPage.projectTypesHeading,
+      projectTypes: p.data?.projectTypes?.length ? p.data.projectTypes : pagesData.aboutPage.projectTypes,
+      whyChooseHeading: p.data?.whyChooseHeading || pagesData.aboutPage.whyChooseHeading,
+      whyChooseList: p.data?.whyChooseList?.length ? p.data.whyChooseList : pagesData.aboutPage.whyChooseList,
+      closingText: p.data?.closingText || pagesData.aboutPage.closingText
+    };
+  }, [apiData]);
 
   return (
     <div className="apx-page-wrap">
+      {aboutPage.slides?.length > 0 && (
+        <PageSlideshow slides={aboutPage.slides} altPrefix="About Apex Marble" />
+      )}
       <section className="apx-page-banner">
         <div className="apx-container">
           <span className="apx-eyebrow">
@@ -2683,13 +2868,23 @@ export function AboutPage({ onNavigate }) {
               </div>
 
               <div className="apx-video-frame">
-                <iframe
-                  src={aboutPage.videoEmbedUrl}
-                  title="Apex Marble Showroom Tour"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
+                {aboutPage.heroVideo ? (
+                  <video
+                    key={aboutPage.heroVideo}
+                    src={resolveMediaUrl(aboutPage.heroVideo)}
+                    controls
+                    playsInline
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : aboutPage.videoEmbedUrl ? (
+                  <iframe
+                    src={aboutPage.videoEmbedUrl}
+                    title="Apex Marble Showroom Tour"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                ) : null}
               </div>
             </div>
           </div>
@@ -2752,7 +2947,19 @@ export function AboutPage({ onNavigate }) {
 
 // 10. /faq Page
 export function FaqPage({ onNavigate }) {
-  const { faqPage } = pagesData;
+  // API: GET /api/public/pages/faq — Loads FAQ categories and Q&A content from MongoDB
+  const { data: apiData } = useBackendPage('faq');
+  const faqPage = useMemo(() => {
+    const p = apiData?.page;
+    if (!p) return pagesData.faqPage;
+    return {
+      ...pagesData.faqPage,
+      eyebrow: p.eyebrow || pagesData.faqPage.eyebrow,
+      title: p.title || pagesData.faqPage.title,
+      subtitle: p.subtitle || pagesData.faqPage.subtitle,
+      categories: p.data?.categories?.length ? p.data.categories : pagesData.faqPage.categories
+    };
+  }, [apiData]);
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -2861,7 +3068,28 @@ export function FaqPage({ onNavigate }) {
 
 // 11. /contact Page
 export function ContactPage() {
-  const { contactPage } = pagesData;
+  // API: GET /api/public/pages/contact — Loads Contact showroom slides, feature photo, info cards, and Google reviews
+  const { data: apiData } = useBackendPage('contact');
+  const { company } = useSiteConfig();
+  const contactPage = useMemo(() => {
+    const p = apiData?.page;
+    if (!p) return pagesData.contactPage;
+    return {
+      ...pagesData.contactPage,
+      eyebrow: p.eyebrow || pagesData.contactPage.eyebrow,
+      title: p.title || pagesData.contactPage.title,
+      subtitle: p.subtitle || pagesData.contactPage.subtitle,
+      slides: p.slides?.length ? p.slides : pagesData.contactPage.slides,
+      heroVideo: p.heroVideo || '',
+      featureImage: resolveMediaUrl(p.featureImage || pagesData.contactPage.featureImage),
+      quoteHeading: p.data?.quoteHeading || pagesData.contactPage.quoteHeading,
+      quoteSubheading: p.data?.quoteSubheading || pagesData.contactPage.quoteSubheading,
+      quoteDescription: p.data?.quoteDescription || pagesData.contactPage.quoteDescription,
+      infoCards: p.data?.infoCards?.length ? p.data.infoCards : pagesData.contactPage.infoCards,
+      testimonials: p.data?.testimonials?.items?.length ? p.data.testimonials : pagesData.contactPage.testimonials,
+      newsletter: p.data?.newsletter?.heading ? p.data.newsletter : pagesData.contactPage.newsletter
+    };
+  }, [apiData]);
   const [formState, setFormState] = useState({
     firstName: '',
     lastName: '',
@@ -2880,7 +3108,11 @@ export function ContactPage() {
 
   return (
     <div className="apx-page-wrap">
-      <PageSlideshow slides={contactPage.slides} altPrefix="Apex Marble San Jose Showroom" />
+      {contactPage.heroVideo ? (
+        <PageHeroVideo videoSrc={contactPage.heroVideo} label="Apex Marble Showroom Video" />
+      ) : (
+        <PageSlideshow slides={contactPage.slides} altPrefix="Apex Marble San Jose Showroom" />
+      )}
 
       {/* 4 Contact Info Cards ("Let's Build Something Exceptional") */}
       <section className="apx-subpage-intro-section">
@@ -2941,7 +3173,7 @@ export function ContactPage() {
                   <div>
                     <strong>Thank you for contacting Apex Marble Inc.!</strong>
                     <p>
-                      Our San Jose showroom team has received your inquiry and will respond promptly. For immediate assistance, call us at (408) 278-1300.
+                      Our San Jose showroom team has received your inquiry and will respond promptly. For immediate assistance, call us at {company.phone}.
                     </p>
                   </div>
                 </div>
@@ -3102,43 +3334,36 @@ export function ContactPage() {
 
 // 12. /store Page
 export function StorePage({ onNavigate }) {
-  const { storePage, showerPanelsPage } = pagesData;
-  const { inventory: liveInventory } = useGoogleSheetInventory();
+  // API: GET /api/public/pages/store — Loads Store highlights and featured MongoDB materials
+  const { data: storeApiData } = useBackendPage('store');
+  // API: GET /api/public/pages/showerpanels — Loads featured ShowerPanel items from MongoDB
+  const { data: showerApiData } = useBackendPage('showerpanels');
+  const storePage = useMemo(() => {
+    const p = storeApiData?.page;
+    if (!p) return pagesData.storePage;
+    return {
+      ...pagesData.storePage,
+      eyebrow: p.eyebrow || pagesData.storePage.eyebrow,
+      title: p.title || pagesData.storePage.title,
+      subtitle: p.subtitle || pagesData.storePage.subtitle,
+      highlights: p.data?.highlights?.length ? p.data.highlights : pagesData.storePage.highlights
+    };
+  }, [storeApiData]);
   const [selectedProduct, setSelectedProduct] = useState(null);
 
   const featuredStoreItems = useMemo(() => {
-    const promos = liveInventory
-      .filter((p) => p.discount && p.discount !== '' && p.discount !== '0%')
-      .slice(0, 8);
-    const prefabs = liveInventory
-      .filter((p) => (p.material || '').toLowerCase().includes('prefab countertop'))
-      .slice(0, 4);
-    return [...promos, ...prefabs];
-  }, [liveInventory]);
+    return (storeApiData?.materials || []).slice(0, 12);
+  }, [storeApiData]);
 
   const storeShowerPanels = useMemo(() => {
-    const rows = liveInventory.filter(
-      (p) => (p.material || '').toLowerCase().trim() === 'prefab showerpanel'
-    );
-    if (rows.length === 0) return showerPanelsPage.items.slice(0, 4);
-    return rows.slice(0, 4).map((p) => {
-      const invText = (p.inventory || '').trim();
-      const inStock =
-        !invText.toLowerCase().includes('out of stock') &&
-        !invText.toLowerCase().includes('sold out');
-      return {
-        sku: p.rawBatch || p.batch || p.id,
-        name: p.title,
-        badge: p.discount ? `${p.discount} OFF` : inStock ? 'SALE' : 'SOLD OUT',
-        salePrice: p.promoPrice
-          ? p.promoPrice.replace(/\(2 boxes\)/i, '').trim()
-          : '$495.00',
-        status: invText || (inStock ? 'In Stock' : 'Out of Stock'),
-        image: p.image,
-        fallbackImage: p.fallbackImage
-      };
-    });
-  }, [liveInventory, showerPanelsPage.items]);
+    const rows = showerApiData?.items || [];
+    if (rows.length === 0) return pagesData.showerPanelsPage.items.slice(0, 4);
+    return rows.slice(0, 4).map((p) => ({
+      ...p,
+      image: resolveMediaUrl(p.image),
+      fallbackImage: resolveMediaUrl(p.fallbackImage)
+    }));
+  }, [showerApiData]);
 
   return (
     <div className="apx-page-wrap">

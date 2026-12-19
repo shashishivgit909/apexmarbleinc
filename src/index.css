@@ -3153,15 +3153,40 @@ ul, ol {
   color: var(--apx-charcoal-900);
 }
 
+.apx-dimension-table {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.apx-dimension-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+  border-block-end: 1px solid var(--apx-stone-200);
+}
+
+.apx-dimension-col-head {
+  margin-block-end: 0 !important;
+  padding-block-end: 0.45rem;
+  padding-inline-end: 0.75rem;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.apx-dimension-col-head.is-area {
+  padding-inline-start: 1rem;
+  padding-inline-end: 0;
+  border-inline-start: 1px solid var(--apx-stone-200);
+}
+
 .apx-spec-val.apx-spec-val-dimensions,
 .apx-pd-spec-val.apx-spec-val-dimensions {
-  display: grid;
-  grid-template-columns: minmax(0, max-content) auto;
-  column-gap: 0.65rem;
-  row-gap: 0.35rem;
-  align-items: baseline;
-  inline-size: fit-content;
-  max-inline-size: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  inline-size: 100%;
+  min-inline-size: 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3170,7 +3195,17 @@ ul, ol {
 }
 
 .apx-dimension-line {
-  display: contents;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.apx-dimension-line + .apx-dimension-line {
+  border-block-start: 1px solid var(--apx-stone-100);
+}
+
+.apx-spec-val-dimensions.is-single-col .apx-dimension-line {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .apx-dimension-size,
@@ -3178,12 +3213,35 @@ ul, ol {
   font-family: inherit;
   font-size: inherit;
   font-weight: inherit;
-  line-height: inherit;
+  line-height: 1.35;
   color: inherit;
+  min-inline-size: 0;
+  padding-block: 0.32rem;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.apx-dimension-line:first-child .apx-dimension-size,
+.apx-dimension-line:first-child .apx-dimension-sqft {
+  padding-block-start: 0.45rem;
+}
+
+.apx-dimension-line:last-child .apx-dimension-size,
+.apx-dimension-line:last-child .apx-dimension-sqft {
+  padding-block-end: 0;
+}
+
+.apx-dimension-size {
+  padding-inline-end: 0.75rem;
+}
+
+.apx-spec-val-dimensions.is-single-col .apx-dimension-size {
+  padding-inline-end: 0;
 }
 
 .apx-dimension-sqft {
-  white-space: nowrap;
+  padding-inline-start: 1rem;
+  border-inline-start: 1px solid var(--apx-stone-200);
 }
 
 .apx-modal-desc {
@@ -3586,6 +3644,7 @@ ul, ol {
   border: 1px solid var(--apx-stone-300);
   border-radius: var(--radius-sm);
   box-shadow: 0 4px 14px rgba(46, 31, 20, 0.04);
+  min-inline-size: 0;
 }
 
 .apx-pd-spec-box-dimensions {
@@ -3712,5 +3771,28 @@ ul, ol {
   .apx-pd-quick-divider {
     inline-size: 100%;
     block-size: 1px;
+  }
+
+  .apx-dimension-head,
+  .apx-dimension-line {
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  }
+
+  .apx-pd-spec-val.apx-spec-val-dimensions {
+    font-size: clamp(0.85rem, 3.6vw, 1rem);
+  }
+
+  .apx-dimension-col-head {
+    letter-spacing: 0.06em;
+    padding-inline-end: 0.5rem;
+  }
+
+  .apx-dimension-col-head.is-area,
+  .apx-dimension-sqft {
+    padding-inline-start: 0.65rem;
+  }
+
+  .apx-dimension-size {
+    padding-inline-end: 0.5rem;
   }
 }

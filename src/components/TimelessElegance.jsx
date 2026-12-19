@@ -1,9 +1,10 @@
 import React from 'react';
-import { websiteData } from '../data/websiteData';
 import { Sparkles, ArrowUpRight, Check } from 'lucide-react';
+import { resolveMediaUrl, useSiteConfig } from '../services/backendApi';
 
 export default function TimelessElegance() {
-  const { timelessSection } = websiteData;
+  // API: GET /api/public/site-config — Loads Home Timeless Elegance copy and background visual
+  const { timelessSection } = useSiteConfig();
 
   const highlights = timelessSection.highlights || [
     'Direct Quarry Selection',
@@ -59,7 +60,7 @@ export default function TimelessElegance() {
 
           <div className="apx-timeless-visual">
             <img
-              src={timelessSection.backgroundImage}
+              src={resolveMediaUrl(timelessSection.backgroundImage)}
               alt={timelessSection.heading}
               className="apx-timeless-img"
               loading="lazy"

@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { MessageCircle, Phone, FileText, X } from 'lucide-react';
-import { websiteData } from '../data/websiteData';
+import { useSiteConfig } from '../services/backendApi';
 
 export default function WhatsAppWidget({ onNavigate }) {
   const [isOpen, setIsOpen] = useState(false);
   const wrapRef = useRef(null);
-  const { company } = websiteData;
+  // API: GET /api/public/site-config — Loads live company phone number for the call button
+  const { company } = useSiteConfig();
 
   useEffect(() => {
     if (!isOpen) return undefined;

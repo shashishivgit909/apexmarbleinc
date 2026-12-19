@@ -1,9 +1,10 @@
 import React from 'react';
-import { websiteData } from '../data/websiteData';
 import { Star, MapPin, Phone, Mail, ArrowUpRight, Award } from 'lucide-react';
+import { useSiteConfig } from '../services/backendApi';
 
 export default function Footer({ onNavigate }) {
-  const { company, navigation, footerSection } = websiteData;
+  // API: GET /api/public/site-config — Loads live company address, phone, email, copyright, and social links
+  const { company, navigation, footerSection } = useSiteConfig();
   const slabSubItems = navigation.find((n) => n.id === 'slabs')?.subItems || [];
 
   const handleLinkClick = (e, href) => {

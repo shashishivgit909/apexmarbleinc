@@ -1,9 +1,10 @@
 import React from 'react';
-import { websiteData } from '../data/websiteData';
 import { Award, ArrowUpRight, MapPin } from 'lucide-react';
+import { resolveMediaUrl, useSiteConfig } from '../services/backendApi';
 
 export default function AboutSection() {
-  const { aboutSection, company } = websiteData;
+  // API: GET /api/public/site-config — Loads Home about section copy, stats, and showroom photo
+  const { aboutSection, company } = useSiteConfig();
 
   return (
     <section id="about-experience-section" className="apx-about-section">
@@ -42,7 +43,7 @@ export default function AboutSection() {
           <div className="apx-about-media-col">
             <div className="apx-about-frame">
               <img
-                src={aboutSection.imageUrl}
+                src={resolveMediaUrl(aboutSection.imageUrl)}
                 alt="Apex Marble San Jose Slab Showroom"
                 className="apx-about-img"
                 loading="lazy"
